@@ -13,7 +13,7 @@ import sys
 import time
 from .errors import Refused
 
-BUNDLE_SHA256 = '7f8f1078b6ca7b40cad2e8afdb5f7bbe0e73aa10a26e32d61595d0e62c47c5f3'  # the restorable F3-block bundle (E162 s2a; item 241)
+BUNDLE_SHA256 = '45880b822da50f61c7732238e6678b0a2e9254a1eb7bba57101b74622bc7d6f6'  # the restorable F3-block bundle (E162 s2a; item 241), named items (h-f3-republish)
 # E212 s0: the public store the bundle is downloaded from (ophiolite.public-store/1): OPHIOLITE_PUBLIC_STORE, else this
 # built-in address, recorded after the first publication (E212 C6, 26 Nov 2026). No trailing slash.
 PUBLIC_STORE = 'https://ophiolite-public-data.nbg1.your-objectstorage.com'

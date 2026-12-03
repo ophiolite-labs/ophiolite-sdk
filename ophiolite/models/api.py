@@ -365,6 +365,7 @@ class EntityPage(Contract):
     entities: list[dict]
     next_cursor: str | None = None
     untransformed: int | None = None
+    public_sources: dict[str, dict] | None = None  # E212 s1b: a listed well's location rows' public datasets, by entity_id; absent when none
 
 
 class SourceReferenceDoc(Contract):

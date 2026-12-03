@@ -33,15 +33,31 @@ TYPED_ORIGINALS = {'well-tops-csv/1': 'original.csv', 'deviation-csv/1': 'origin
                    'petrel-horizon-ilxl/1': 'original.txt',  # E123 s1b
                    'petrel-scattered-data/1': 'original.txt',  # E123 s1c: a grid or a point set, by its content
                    'petrel-faultsticks/1': 'original.txt',  # E123 S1f-c: a packaged polyline set (bundle 2.11)
-                   'gocad-ascii/1': 'original.ts'}  # E213 s1: a GOCAD TSurf, as petrel-scattered-data/1 without a minor of its own
+                   'gocad-ascii/1': 'original.ts',  # E213 s1: a GOCAD TSurf, as petrel-scattered-data/1 without a minor of its own
+                   'segy/1': 'original.sgy', 'well-path-positions-csv/1': 'original.csv'}  # E211 s3 (2.21): a bounded volume and a well path
 NEWER_TYPES = {'triangulated-surface': 2, 'point-set': 2, 'polyline-set': 3, 'seismic-slice': 3, 'wavelet': 5, 'model-section': 5, 'seismic-section': 5, 'time-depth': 6,
-               'feature-set': 7, 'well-table': 17}  # the 2.x minor that introduced them
+               'feature-set': 7, 'well-table': 17, 'seismic-volume': 21, 'well-path': 21, 'dlis-well-log': 22}  # the 2.x minor that introduced them
+VOLUME_PATH_MINOR = 21  # E211 s3 (R2-9): a reader refuses either type in a bundle that names an earlier minor
+VOLUME_PATH_NEEDS_MINOR = 'A seismic volume or a well path needs bundle version 2.21 or later.'
+VOLUME_WITHOUT_ORIGINAL = ('A seismic volume travels with its original file, which this read does not hold; export it with Client.export, '
+                           'or choose slices (export_slices).')
 # E56: grids of the new formats are a known type with an original an older reader cannot send back; they need 2.7 too
 NEWER_PROFILES = {'zmap-plus-grid/1': 7, 'cps3-ascii-grid/1': 7, 'irap-ascii-grid/1': 7,
                   'petrel-faultsticks/1': 11}  # E123 S1f-c: a packaged polyline set needs 2.11; other polyline sets keep their minor
 TYPES_2 = ('well-log', 'well-tops', 'trajectory', 'regular-grid-surface', 'triangulated-surface', 'point-set', 'polyline-set', 'seismic-slice',
-           'wavelet', 'model-section', 'seismic-section', 'time-depth', 'feature-set', 'well-table')  # 2.5 (E53); 2.6 (E57); 2.7 (E56); 2.17 (E162 s2a)
+           'wavelet', 'model-section', 'seismic-section', 'time-depth', 'feature-set', 'well-table',
+           'seismic-volume', 'well-path', 'dlis-well-log')  # 2.5 (E53); 2.6 (E57); 2.7 (E56); 2.17 (E162 s2a); 2.21 (E211 s3); 2.22 (E225 s0)
+# E225 s0 (bundle 2.22): the curves of one DLIS frame travel as their own asset type beside the DLIS file (original.dlis),
+# so a reader before 2.22 refuses the bundle (an unknown type) and an import uploads the file as dlis/1 with its frame,
+# never as a LAS file. Curves of the LAS reader stay 'well-log' with original.las; neither carries the other's reader.
+DLIS_TYPE, DLIS_PROFILE, DLIS_READER = 'dlis-well-log', 'dlis/1', 'asset_connectors.dlis_reader/1'
+DLIS_ORIGINAL = {DLIS_TYPE: 'original.dlis', 'well-log': 'original.las'}
+CURVE_TYPES = ('well-log', DLIS_TYPE)
+DLIS_SHAPE = 'The curves of a DLIS frame travel as a dlis-well-log asset of profile dlis/1, and nothing else does.'
+DLIS_ONE_FRAME = 'The curves of a dlis-well-log asset are not all read from one frame of its original.'
 NOT_IMPORTED_PACKAGE = 'Importing a file that comes with companion files is not available yet.'
+ASSUMED_PATHS_REFUSED = ('Assumed vertical paths are not exported in a bundle yet; leave them out of the selection. '
+                         'They are not surveys.')  # E220 s6: bundle support is a named follow-on
 PACKAGE_TYPES, PACKAGE_ROLES, PACKAGE_MINOR = ('point-set', 'feature-set', 'polyline-set'), ('package', 'companion', 'interpretation'), 8  # E23c (bundle 2.8); polyline-set 2.11 (E123 S1f-c)
 PROVENANCE_MINOR = 9  # E107a C6b (bundle 2.9): the original a file read on a computer was read from, beside its recorded reading
 PROVENANCE_SHAPE = 'A file read on a computer carries its kept original once, beside the reading that names it, and on no curve.'
@@ -633,6 +649,8 @@ def open_bundle(path):
         roles = [item.get('role') for item in files]
         kind = entry.get('type', 'well-log') if manifest['schema'] == SCHEMA_2 else 'well-log'
         if manifest['schema'] == SCHEMA_2 and kind not in TYPES_2: raise VerificationFailed('An asset has an unknown type.')
+        if NEWER_TYPES.get(kind) == VOLUME_PATH_MINOR and int(manifest['bundle_version'].split('.')[1]) < VOLUME_PATH_MINOR:
+            raise VerificationFailed(VOLUME_PATH_NEEDS_MINOR)  # E211 s3 (R2-9)
         if kind != 'seismic-slice' and ('original' in entry or 'slices' in entry or 'slices' in chosen):
             raise VerificationFailed('Only seismic slices omit their original.')
         if kind == 'seismic-slice':  # 2.3: slices of a volume; the original is named by digest, not carried
@@ -643,7 +661,7 @@ def open_bundle(path):
         if manifest['schema'] == SCHEMA_2 and 'read_by' in entry: known.add('provenance')  # 2.9 (E107a): only beside a reading
         if roles.count('original') != 1 or set(roles) - known:
             raise VerificationFailed('Bundle 1.0 carries exactly one original per asset and only known file roles.')
-        if kind != 'well-log':
+        if kind not in CURVE_TYPES:
             typed = _typed_asset(entry, chosen, content, files, kind, raw_by_path.__getitem__)
             typed.provenance, typed.read_by = _kept_check(entry, files, content, typed.data._wire_descriptor)
             loaded.append(typed); continue
@@ -665,6 +683,7 @@ def open_bundle(path):
             model, view = _core.verify_pair(wire_descriptor, body, original, name)
             curves[name] = Curve(model, view, wire_descriptor, wire_view)
         if not curves: raise VerificationFailed('An asset carries no curves.')
+        _dlis_check(kind, entry, curves)  # 2.22 (E225 s0)
         las = BundleAsset(entry, original, curves)
         las.provenance, las.read_by = _kept_check(entry, files, content, next(iter(curves.values())).wire_descriptor)
         loaded.append(las)
@@ -684,6 +703,26 @@ def open_bundle(path):
     bundle.citation = [{'path': row['path'], 'role': row['role']} for row in cited]  # 2.15 (E147 s0): prov.json and the descriptors, verified
     bundle.items =_folder_items(root, manifest['folder'], folder) if folder else []  # 2.14 (E117 s1)
     return bundle
+
+
+def _dlis_check(kind, entry, curves):
+    """E225 s0 (2.22): a curve asset is dlis-well-log exactly when its profile is dlis/1 and each of its curves was read by
+    the DLIS reader, and all of them from one frame of one logical file; its original is original.dlis."""
+    readers = {c.wire_view['interpretation'].get('reader') for c in curves.values()}
+    dlis = kind == DLIS_TYPE
+    if dlis != (entry.get('profile') == DLIS_PROFILE) or (readers == {DLIS_READER}) != dlis:
+        raise VerificationFailed(DLIS_SHAPE)
+    original = next((f['path'] for f in entry['files'] if f.get('role') == 'original'), '')
+    if dlis and PurePosixPath(original).name != DLIS_ORIGINAL[DLIS_TYPE]: raise VerificationFailed(DLIS_SHAPE)
+    if dlis and len({(c.wire_view['interpretation']['frame'], c.wire_view['interpretation']['logical_file']) for c in curves.values()}) != 1:
+        raise VerificationFailed(DLIS_ONE_FRAME)
+
+
+def dlis_frame(asset):
+    """E225 s0: (frame, logical file) of a dlis-well-log asset, as its curves' DLIS reader names them; None for another."""
+    if asset.type != DLIS_TYPE: return None
+    read = next(iter(asset.curves.values())).wire_view['interpretation']
+    return read['frame'], read['logical_file']
 
 
 def _text(value, most, nullable=False):
@@ -995,21 +1034,34 @@ def horizon_too_large(read):
     return "This horizon's point data is {:,} bytes; {}. Export the original file on its own. Nothing was written.".format(len(data), limit)
 
 
+def _slot(current, names, asset_id):
+    """h-f3-sample-names: an asset entry's name. A non-empty existing name wins; an empty one (None or "") takes the
+    supplied name when that is a non-empty string, cut to 160; otherwise CURRENT is returned exactly as it was."""
+    if isinstance(current, str) and current: return current
+    supplied = (names or {}).get(asset_id)
+    if isinstance(supplied, str) and supplied: return supplied[:160]
+    return current
+
+
 def write_bundle(destination, items, *, grace=3600, groups=None, groups_omitted=None, graph=None, entities_omitted=None, source_records_omitted=None,
-                 citation=None):
+                 citation=None, names=None):
     """Write verified exact reads [(selection, CurveSet-like)] atomically. Internal to export.
 
     E147 s2 (D5): with CITATION (a complete `ophiolite.citation/1` block) the bundle is schema 2 at 2.15 or above, every
     file row states its media type, and the descriptors the citation lists are written beside the manifest before the
     bundle checks itself; without one the bytes are as before. E147 s2b: a cited bundle with a typed table (well tops, a
     deviation survey, a time-depth table or a point set in data.json) is 2.16 or above, its Croissant file holding a
-    record set per table."""
+    record set per table. h-f3-sample-names: NAMES ({asset id: name}, the export's current catalogue labels) fills only
+    a name that is empty without it; a non-empty curve display name or wells-table name is kept. Without NAMES the
+    bytes are as before."""
     from .typed import data_file_of
     destination = Path(destination)
     if destination.exists(): raise Refused('The destination already exists; choose a new folder.')
     if not 0 < len(items) <= MAX_ASSETS: raise Refused('Export between 1 and %d exact revisions.' % MAX_ASSETS)
-    if any(getattr(read, 'type', None) == 'well-path' for _, read in items):  # E125 s3a: refused before anything is written
-        raise Refused('A well path given as positions is not exported in a bundle yet; export it on its own as the original file.')
+    if any(getattr(read, 'type', None) == 'assumed-paths' for _, read in items):  # E220 s6: refused before anything is written
+        raise Refused(ASSUMED_PATHS_REFUSED)
+    if any(getattr(read, 'type', None) == 'seismic-volume' and read.original is None for _, read in items):  # E211 s3: with its fetched original only
+        raise Refused(VOLUME_WITHOUT_ORIGINAL)
     for _, read in items:  # E139 s3 (O1): a horizon a bundle file cannot hold is refused by number before anything is written
         too_large = horizon_too_large(read)
         if too_large: raise Refused(too_large)
@@ -1046,6 +1098,7 @@ def write_bundle(destination, items, *, grace=3600, groups=None, groups_omitted=
         typed_bundle = typed_bundle or any(getattr(read, 'provenance', None) is not None for _, read in items)  # B3: a kept original needs schema 2 (2.9)
         typed_bundle = typed_bundle or citation is not None  # E147 s2: a citation needs schema 2 (2.15)
         typed_bundle = typed_bundle or any(isinstance(read, WellTable) for _, read in items)  # E162 s2a: a wells table needs schema 2 (2.17)
+        typed_bundle = typed_bundle or any(_dlis_read(read) for _, read in items)  # E225 s0: a DLIS frame's curves need schema 2 (2.22)
         for index, (chosen, read) in enumerate(items):
             folder = 'assets/%d/' % index
             if isinstance(read, tuple):  # E16: (volume description, [slices]) — the original is named, not carried
@@ -1055,19 +1108,18 @@ def write_bundle(destination, items, *, grace=3600, groups=None, groups_omitted=
                          put(folder + 'volume.json', volume._wire_data_bytes, 'normalized')]
                 files += [put(folder + 'slice-%s-%d.json' % (x.axis, x.label), x.raw, 'slice') for x in slices]
                 assets.append({'asset_id': first['asset_id'], 'revision': first['revision'], 'origin': first['origin'], 'profile': first['profile'],
-                               'type': 'seismic-slice', 'name': None, 'files': files, 'history': first.get('history'), 'parents': first.get('parents', []),
+                               'type': 'seismic-slice', 'name': _slot(None, names, first['asset_id']), 'files': files, 'history': first.get('history'), 'parents': first.get('parents', []),
                                'parent_visibility': first.get('parent_visibility', 'complete'),
                                'original': {'sha256': original['sha256'], 'bytes': original['bytes'], 'included': False},
                                'slices': [{'axis': x.axis, 'label': x.label, 'shape': [len(x.rows[1]), len(x.columns[1])], 'scope': x.scope} for x in slices],
                                'omissions': list(first.get('provenance', {}).get('omissions', [])) + ['The original volume is not included; it is identified by its SHA-256'],
                                'losses': sorted({loss for r in first.get('representations', []) for loss in r.get('losses', [])})})
                 selection.append(chosen); continue
-            if getattr(read, 'type', None) == 'seismic-volume': raise Refused('A seismic volume is exported as chosen slices; the complete volume is not exported.')
             if isinstance(read, WellTable):  # E162 s2a (2.17): the kept rows exactly as kept, and the source manifest as served
                 files = [put(folder + 'original.json', read.original, 'original'),
                          put(folder + 'descriptor.json', (json.dumps(read.descriptor, indent=2, allow_nan=False) + '\n').encode(), 'descriptor')]
                 assets.append({'asset_id': chosen['asset_id'], 'revision': read.revision, 'origin': 'retained-capture', 'profile': WELL_TABLE_PROFILE,
-                               'type': WELL_TABLE, 'name': read.name, 'files': files, 'history': None, 'parents': [], 'parent_visibility': 'complete',
+                               'type': WELL_TABLE, 'name': _slot(read.name, names, chosen['asset_id']), 'files': files, 'history': None, 'parents': [], 'parent_visibility': 'complete',
                                'omissions': [], 'losses': list(read.descriptor.get('losses') or [])})
                 selection.append({**chosen, 'curves': []}); continue
             if hasattr(read, '_wire_data_bytes'):  # E11 typed data: exact original, descriptor and data as served
@@ -1080,7 +1132,7 @@ def write_bundle(destination, items, *, grace=3600, groups=None, groups_omitted=
                     from .bundle_package import write_files
                     more, block = write_files(read, folder, put, files[0]['path']); files += more
                 assets.append({'asset_id': first['asset_id'], 'revision': first['revision'], 'origin': first['origin'], 'profile': first['profile'],
-                               'type': first['scientific']['type'], 'name': None, 'files': files, 'history': first.get('history'), 'parents': first.get('parents', []),
+                               'type': first['scientific']['type'], 'name': _slot(None, names, first['asset_id']), 'files': files, 'history': first.get('history'), 'parents': first.get('parents', []),
                                'parent_visibility': first.get('parent_visibility', 'complete'), 'relationships': first.get('relationships'),
                                'omissions': list(first.get('provenance', {}).get('omissions', [])),
                                'losses': sorted({loss for r in first.get('representations', []) for loss in r.get('losses', [])})})
@@ -1088,8 +1140,9 @@ def write_bundle(destination, items, *, grace=3600, groups=None, groups_omitted=
                 kept = _kept_of(read, first)
                 if kept is not None: files.append(put(folder + kept[2], kept[0], 'provenance')); assets[-1]['read_by'] = kept[1]  # 2.9 (E107a)
                 selection.append({**chosen, 'curves': []}); continue
-            files = [put(folder + 'original.las', read.artifact, 'original')]
             first = read._wire_descriptors[0]
+            kind = DLIS_TYPE if _dlis_read(read) else 'well-log'  # E225 s0: the DLIS file is its own original, never original.las
+            files = [put(folder + DLIS_ORIGINAL[kind], read.artifact, 'original')]
             for wire_descriptor, wire_curve, body in zip(read._wire_descriptors, read._wire_curves, read._wire_curve_bytes):
                 name = wire_curve['curve']; safe = _safe_name(name)
                 files.append(put(folder + 'descriptor-' + safe + '.json', (json.dumps(_without_sender(wire_descriptor), indent=2, allow_nan=False) + '\n').encode(), 'descriptor', name))
@@ -1097,10 +1150,10 @@ def write_bundle(destination, items, *, grace=3600, groups=None, groups_omitted=
             omissions = list(first.get('provenance', {}).get('omissions', []))
             losses = sorted({loss for r in first.get('representations', []) for loss in r.get('losses', [])})
             assets.append({'asset_id': first['asset_id'], 'revision': first['revision'], 'origin': first['origin'], 'profile': first['profile'],
-                           'name': (first.get('display') or {}).get('name') if isinstance(first.get('display'), dict) else None,
+                           'name': _slot((first.get('display') or {}).get('name') if isinstance(first.get('display'), dict) else None, names, first['asset_id']),
                            'files': files, 'history': first.get('history'), 'parents': first.get('parents', []),
                            'parent_visibility': first.get('parent_visibility', 'complete'), 'omissions': omissions, 'losses': losses})
-            if typed_bundle: assets[-1]['type'] = 'well-log'
+            if typed_bundle: assets[-1]['type'] = kind
             kept = _kept_of(read, first)
             if kept is not None: files.append(put(folder + kept[2], kept[0], 'provenance')); assets[-1]['read_by'] = kept[1]  # 2.9 (E107a)
             selection.append(chosen)
@@ -1154,6 +1207,11 @@ def write_bundle(destination, items, *, grace=3600, groups=None, groups_omitted=
         shutil.rmtree(staging, ignore_errors=True); raise
 
 
+def _dlis_read(read):
+    """E225 s0: a curve read whose descriptors name profile dlis/1 (the curves of one DLIS frame)."""
+    return any(d.get('profile') == DLIS_PROFILE for d in getattr(read, '_wire_descriptors', None) or [])
+
+
 def _alive(pid):
     try: os.kill(pid, 0); return True
     except ProcessLookupError: return False
@@ -1189,7 +1247,9 @@ DECLARABLE = {'well-tops': ('depth_unit', 'depth_basis'), 'trajectory': ('depth_
               'point-set': ('crs', 'xy_unit', 'z_unit', 'z_meaning', 'positive', 'vertical_datum'),
               'polyline-set': ('crs', 'xy_unit', 'z_unit', 'z_meaning', 'positive', 'vertical_datum'),
               'time-depth': ('depth_type', 'depth_unit', 'time_kind', 'time_unit', 'datum'),
-              'feature-set': ('crs', 'xy_unit', 'z_unit', 'z_meaning', 'positive', 'vertical_datum', 'encoding', 'layer')}  # E56: as its kind takes them
+              'feature-set': ('crs', 'xy_unit', 'z_unit', 'z_meaning', 'positive', 'vertical_datum', 'encoding', 'layer'),  # E56: as its kind takes them
+              'seismic-volume': ('z_domain', 'crs', 'datum'),  # E211 s3 (D2): as segy/1 and well-path-positions-csv/1 declare them
+              'well-path': ('crs', 'xy_unit', 'depth_unit', 'md_reference', 'tvdss_datum')}
 REGISTRATION = {'center': 'centres', 'corner': 'edges'}  # E56: a grid's stored registration is the corners it was read with
 NOT_IMPORTED_CPS3 = ('A CPS-3 grid is imported by uploading its file again: where each column of the file starts is not kept with the grid. '
                      'Upload the original and choose North end or South end.')
@@ -1231,6 +1291,8 @@ def import_plan(bundle, well_logs):
         declared, well_log = {}, None
         if asset.type == 'well-log':
             profile = 'las2/1'
+        elif asset.type == DLIS_TYPE:  # E225 s0: the DLIS file again, read at the frame its curves were read from
+            profile = DLIS_PROFILE; declared = {'frame': dlis_frame(asset)[0]}
         else:
             profile = entry['profile']; context = asset.data.context
             if profile == 'cps3-ascii-grid/1': refuse(NOT_IMPORTED_CPS3); continue

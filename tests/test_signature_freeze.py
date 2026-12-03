@@ -11,6 +11,8 @@ adhoc-async-client-find) before any edit to aio.py: AsyncClient's own public nam
 AsyncClient refuses (`_SYNC_ONLY`, `_SYNC_ONLY_PROPERTIES`) are kept exact by tests/test_aio_parity.py.
 """
 import inspect
+import json
+from pathlib import Path
 
 import pytest
 from ophiolite.aio import AsyncClient, AsyncWorkFolder
@@ -86,6 +88,7 @@ CLIENT = {
     'find': 'organization text=None *method=None *kinds=None *well=None *bbox=None *since=None *until=None *published_by=None *projects=None *include_archived=False *limit=20 *cursor=None',
     'find_all': 'organization text=None *limit=50 **filters',
     'find_log': "*curves=() *quantity=None *name=None *operation='use-as-input'",
+    'from_address': 'classmethod address *credential=None *http=None *application=None *host=None',  # E231 s0
     'from_configuration': "classmethod path='configuration.json' *credential=None *http=None *application=None *host=None",
     'grant_ai_use': 'asset grants *expected_generation *command_id=None',
     'grant_own_ai_use': 'asset purpose granted=True *command_id=None',
@@ -333,9 +336,12 @@ def test_every_frozen_call_keeps_its_parameters(cls, frozen):
     assert changed == {}, 'parameters changed (frozen, now): %r' % changed
 
 
-def test_the_freeze_counts_what_the_charter_counted():
-    # every public name on Client at lane open (its own, its mixins' and the tool_* twins): 197, frozen by hand;
-    # E222 s1 adds the documents property (198)
-    assert (len(CLIENT), len(CURVE_SET)) == (198, 5)
-    # C6, recounted from aio.py at 71000c279: 22 own + 39 attached on AsyncClient; 7 attached on AsyncWorkFolder
-    assert (len(ASYNC_CLIENT), len(ASYNC_WORK_FOLDER)) == (61, 7)
+def test_the_freeze_names_what_the_charter_counted():
+    # adhoc-route-count-literals C2: the frozen names are listed in fixtures/sdk-frozen-names.json instead of counted, so
+    # a name deleted from both a class and its freeze, or renamed in both, turns this red; two lanes adding names merge
+    listed = json.loads((Path(__file__).parent / 'fixtures/sdk-frozen-names.json').read_text())
+    frozen = {'Client': CLIENT, 'CurveSet': CURVE_SET, 'AsyncClient': ASYNC_CLIENT, 'AsyncWorkFolder': ASYNC_WORK_FOLDER}
+    assert sorted(listed) == sorted(frozen)
+    for name, names in listed.items():
+        assert len(names) == len(set(names)), name
+        assert sorted(frozen[name]) == sorted(names), (name, sorted(set(frozen[name]) - set(names)), sorted(set(names) - set(frozen[name])))

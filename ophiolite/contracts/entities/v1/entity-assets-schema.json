@@ -3,7 +3,7 @@
   "$id": "https://ophiolite.dev/contracts/entities/v1/entity-assets-schema.json",
   "x-ophiolite": {
     "id": "ophiolite.entity-assets/1",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "lifecycle": "preview"
   },
   "$defs": {
@@ -122,6 +122,28 @@
           ],
           "default": null,
           "title": "Curves"
+        },
+        "assumed_path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AssumedPath"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "superseded_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Replacement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "entity": {
           "$ref": "#/$defs/EntityRef"
@@ -262,6 +284,28 @@
           ],
           "default": null,
           "title": "Curves"
+        },
+        "assumed_path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AssumedPath"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "superseded_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Replacement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -334,6 +378,102 @@
         "asserted_at"
       ],
       "title": "Association",
+      "type": "object"
+    },
+    "AssumedPath": {
+      "additionalProperties": false,
+      "description": "One row's path: vertical from 0 to the mapped total depth, stored as given (no unit conversion).",
+      "properties": {
+        "assumed": {
+          "const": true,
+          "title": "Assumed",
+          "type": "boolean"
+        },
+        "vertical": {
+          "const": true,
+          "title": "Vertical",
+          "type": "boolean"
+        },
+        "from": {
+          "const": 0,
+          "title": "From",
+          "type": "integer"
+        },
+        "to": {
+          "exclusiveMinimum": 0,
+          "title": "To",
+          "type": "number"
+        },
+        "unit": {
+          "enum": [
+            "m",
+            "ft"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "depth_kind": {
+          "enum": [
+            "MD",
+            "TVD"
+          ],
+          "title": "Depth Kind",
+          "type": "string"
+        },
+        "depth_reference": {
+          "enum": [
+            "unknown",
+            "GL",
+            "KB",
+            "MSL"
+          ],
+          "title": "Depth Reference",
+          "type": "string"
+        },
+        "basis": {
+          "$ref": "#/$defs/AssumedPathBasis"
+        }
+      },
+      "required": [
+        "assumed",
+        "vertical",
+        "from",
+        "to",
+        "unit",
+        "depth_kind",
+        "depth_reference",
+        "basis"
+      ],
+      "title": "AssumedPath",
+      "type": "object"
+    },
+    "AssumedPathBasis": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "const": "depth",
+          "title": "Field",
+          "type": "string"
+        },
+        "column": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Column",
+          "type": "string"
+        },
+        "row": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Row",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "column",
+        "row"
+      ],
+      "title": "AssumedPathBasis",
       "type": "object"
     },
     "EntityRef": {
@@ -505,6 +645,30 @@
         }
       },
       "title": "ItemCurve",
+      "type": "object"
+    },
+    "Replacement": {
+      "additionalProperties": false,
+      "description": "entity-assets 1.5.0 (E220 s6, D4): the exact revision shown in an assumed path's place, a survey or a newer\nassumed path; the assumed path itself still reads exactly.",
+      "properties": {
+        "asset_id": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "revision": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Revision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset_id",
+        "revision"
+      ],
+      "title": "Replacement",
       "type": "object"
     },
     "SourceRevision": {

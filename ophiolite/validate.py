@@ -56,13 +56,24 @@ def typed_pair(descriptor, raw):
                'ophiolite.feature-set/1':generated.FeatureSet,'ophiolite.table-file/1':generated.TableFile,
                'ophiolite.well-path/1':generated.WellPath,'ophiolite.well-set/1':generated.WellSet,
                'ophiolite.well-residual/1':generated.WellResidual,'ophiolite.seismic-line/1':generated.SeismicLine,
-               'ophiolite.seismic-volume/3':generated.SeismicVolumePublished}  # E53; E74b; E57; E56; E58b; E125 s3a; E119a; E119b; E137 s1; E175 s1 (a cube as published)
+               'ophiolite.seismic-volume/3':generated.SeismicVolumePublished,
+               'ophiolite.assumed-paths/1':generated.AssumedPaths}  # E53; E74b; E57; E56; E58b; E125 s3a; E119a; E119b; E137 s1; E175 s1 (a cube as published); E220 s6
     if rep['profile'] not in kinds:raise VerificationFailed('This kind of data is not supported by this SDK; update it.')
     rules.require(isinstance(value,dict) and value.get('schema')==rep['profile'], 'The normalized data is not the profile the descriptor names')
     payload=model(kinds[rep['profile']],value).model_dump(by_alias=True)
     rules.typed_payload(payload)
+    if rep['profile']=='ophiolite.assumed-paths/1':_assumed(payload)
     _agrees(asset,data,payload)
     return asset, value
+
+
+def _assumed(payload):
+    """E220 s6 (D2): the rules the gateway's model repeats beside the schema. The model already requires `assumed: true`
+    at the top and on every path and a `basis` on every path; here the item holds at least one path, the context counts
+    them, and each path's basis names the row it is keyed by."""
+    rows=payload['rows']
+    rules.require(rows and payload['context']['rows']==len(rows), 'The assumed paths and their context disagree')
+    rules.require(all(path['basis']['row']==key for key,path in rows.items()), 'An assumed path names another row than its own')
 
 
 def _agrees(asset, data, payload):

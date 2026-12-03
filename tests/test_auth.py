@@ -136,15 +136,16 @@ def test_revoke_and_delete(tmp_path,partial):
 
 
 class Provider:
-    def __init__(self,monkeypatch,errors=None,state=None,change=None):
+    def __init__(self,monkeypatch,errors=None,state=None,change=None,label='Example'):
         self.clock=0;self.sleeps=[];self.calls=[];self.call_times=[];self.errors=list(errors or ['authorization_pending','slow_down','tokens'])
-        self.states=list(state or ['pending','approved']);self.change=change
+        self.states=list(state or ['pending','approved']);self.change=change;self.label=label
+        self.headers=[]  # E231 s0: every request's headers, in order
         monkeypatch.setattr(auth.time,'monotonic',lambda:self.clock)
         monkeypatch.setattr(auth.time,'sleep',self.sleep)
         self.http=httpx.Client(transport=httpx.MockTransport(self.handle))
     def sleep(self,seconds):self.sleeps.append(seconds);self.clock+=seconds
     def handle(self,req):
-        self.calls.append(req);self.call_times.append(self.clock)
+        self.calls.append(req);self.call_times.append(self.clock);self.headers.append(dict(req.headers))
         route=req.url.path
         if route.endswith('/config'):value={'issuer':'http://localhost:8765/provider','client_id':'synthetic-client'}
         elif route.endswith('openid-configuration'):value={'issuer':'http://localhost:8765/provider','device_authorization_endpoint':'http://localhost:8765/device','token_endpoint':'http://localhost:8765/token','revocation_endpoint':'http://localhost:8765/revoke'}
@@ -153,7 +154,7 @@ class Provider:
             event=self.errors.pop(0) if len(self.errors)>1 else self.errors[0]
             value={'access_token':'fresh-access','refresh_token':'fresh-refresh','expires_in':300} if event=='tokens' else {'error':event}
         elif route.endswith('/request'):
-            assert json.loads(req.content)['label']=='Example'
+            assert json.loads(req.content)['label']==self.label
             value={'id':'fresh-grant','confirmation_code':'APP','approval_url':'http://localhost:8765/approve?code=APP'}
         elif route.endswith('/status'):value={'state':self.states.pop(0) if len(self.states)>1 else self.states[0]}
         else:raise AssertionError(route)

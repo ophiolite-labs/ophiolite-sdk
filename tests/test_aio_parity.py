@@ -38,7 +38,7 @@ PASS_THROUGH = {
 PASS_THROUGH_WRAPPED = {'preview_change', 'remake', 'remake_save', 'procedure_prepare_again', 'tool_prepare_again'}
 WRAPPERS = {'_in_its_words', '_reported'}
 REFUSED = set(aio._SYNC_ONLY) | set(aio._SYNC_ONLY_PROPERTIES)
-CONSTRUCTORS = {'from_configuration'}
+CONSTRUCTORS = {'from_configuration', 'from_address'}
 
 
 def public_names():

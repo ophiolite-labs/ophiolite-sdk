@@ -446,7 +446,7 @@ REPORTS = {
     'another definition': lambda folder, export: made(folder, edit=lambda d: d.update(title='Another definition')),
     'another archive': lambda folder, export: another(export, 'other-archive-1', lambda t, r: r['archive'].update(sha256='0' * 64)),
     'another record': lambda folder, export: another(export, 'other-record-1', lambda t, r: r.update(record_id='ophiolite-synthetic/other')),
-    'another format': lambda folder, export: another(export, 'other-format-1', lambda t, r: r.update(format='ophiolite.starter-export/2')),
+    'another format': lambda folder, export: another(export, 'other-format-1', lambda t, r: r.update(format='ophiolite.starter-export/3')),
     'the outline as a derived file': lambda folder, export: another(export, 'outline-1', lambda t, r: r['derived'].append(
         {'path': 'outline.geojson', 'sha256': sha((t / 'files/outline.geojson').read_bytes()), 'bytes': (t / 'files/outline.geojson').stat().st_size,
          'from': r['archive']['sha256'], 'how': 'the outline'})),

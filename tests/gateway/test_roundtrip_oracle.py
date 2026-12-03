@@ -769,10 +769,11 @@ def test_f6_the_exporter_s_fault_refusals_fail_both_judged_legs_owned_by_e137(qg
 
 
 # F7, frozen at lane open: on a survey stating no CRS the exporter refuses every well before the location reader is
-# reached ("The survey states no coordinate system, so the well's position cannot be sent."), so every well row fails,
+# reached (h-survey-crs-stated C1: "OpendTect's survey settings name no coordinate system, so the well's position cannot
+# be exported. ..."), so every well row fails,
 # class `other`, the well-head QGIS rows included (not landed); the cubes, the horizon and the fault sets are judged
 NOCRS = {k: 'failed' for k in QGIS_CLEAN if k[0] in ('well-path', 'well-head', 'well-log')}
-NO_WELL = "The survey states no coordinate system, so the well's position cannot be sent."
+NO_WELL = "OpendTect's survey settings name no coordinate system, so the well's position cannot be exported."
 
 
 def unplaced(report, name):

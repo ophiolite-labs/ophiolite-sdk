@@ -3,7 +3,7 @@
   "$id": "https://ophiolite.dev/contracts/assets/v1/curve-columns-header-schema.json",
   "x-ophiolite": {
     "id": "ophiolite.curve-columns/1",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "lifecycle": "preview"
   },
   "$defs": {
@@ -48,6 +48,108 @@
         "missing_value_policy"
       ],
       "title": "CurveContext",
+      "type": "object"
+    },
+    "DlisCurveContext": {
+      "additionalProperties": false,
+      "description": "E225 s0: one channel of a DLIS frame. No missing-value marker: a missing sample is null. `depth_index` and\n`depth_unit` keep their names so their readers keep working: they are the frame's index channel and the unit the\nfile states for it, verbatim (\"\" is unknown), and `index_kind` says whether that index is a depth or a time.\n`depth_reference` is what the file states, else what was declared, else said not stated; for a time index, not\napplicable.",
+      "properties": {
+        "depth_index": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Depth Index",
+          "type": "string"
+        },
+        "depth_unit": {
+          "maxLength": 128,
+          "title": "Depth Unit",
+          "type": "string"
+        },
+        "index_kind": {
+          "enum": [
+            "depth",
+            "time"
+          ],
+          "title": "Index Kind",
+          "type": "string"
+        },
+        "depth_reference": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Depth Reference",
+          "type": "string"
+        },
+        "missing_value_policy": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Missing Value Policy",
+          "type": "string"
+        }
+      },
+      "required": [
+        "depth_index",
+        "depth_unit",
+        "index_kind",
+        "depth_reference",
+        "missing_value_policy"
+      ],
+      "title": "DlisCurveContext",
+      "type": "object"
+    },
+    "DlisInterpretation": {
+      "additionalProperties": false,
+      "description": "E225 s0: the DLIS reader's identity (Connectors dlis_reader, dlisio in the optional `dlis` extra) for one frame\nof one logical file; additive beside the LAS reader's, whose literals are unchanged. `frame` is the name as the\nreader lists it (`<logical file>/<frame>` only when the name repeats).",
+      "properties": {
+        "reader": {
+          "const": "asset_connectors.dlis_reader/1",
+          "title": "Reader",
+          "type": "string"
+        },
+        "mapping": {
+          "const": "application-curve/1",
+          "title": "Mapping",
+          "type": "string"
+        },
+        "parsing_policy": {
+          "const": "dlis-frame/1",
+          "title": "Parsing Policy",
+          "type": "string"
+        },
+        "null_policy": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Null Policy",
+          "type": "string"
+        },
+        "dlisio_version": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Dlisio Version",
+          "type": "string"
+        },
+        "frame": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Frame",
+          "type": "string"
+        },
+        "logical_file": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Logical File",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reader",
+        "mapping",
+        "parsing_policy",
+        "null_policy",
+        "dlisio_version",
+        "frame",
+        "logical_file"
+      ],
+      "title": "DlisInterpretation",
       "type": "object"
     },
     "Interpretation": {
@@ -245,6 +347,9 @@
         },
         {
           "$ref": "#/$defs/ResqmlCurveContext"
+        },
+        {
+          "$ref": "#/$defs/DlisCurveContext"
         }
       ],
       "title": "Context"
@@ -264,6 +369,9 @@
         },
         {
           "$ref": "#/$defs/ResqmlInterpretation"
+        },
+        {
+          "$ref": "#/$defs/DlisInterpretation"
         }
       ],
       "title": "Interpretation"

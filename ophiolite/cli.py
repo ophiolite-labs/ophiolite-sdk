@@ -117,6 +117,23 @@ def configuration(path):
     return value
 
 
+def addressed(text):
+    """E231 s0: --address stands in for configuration.json: the same server and project, nothing else, so the sign-in
+    saved for one is the sign-in saved for the other."""
+    from .address import parse
+    made=parse(text);_load()
+    return {'url':made.url,'project':made.project}
+
+
+def address_option(p):
+    """E231 s0: --address, or --configuration, not both. The group comes after the parser's other groups, so theirs keep
+    their place."""
+    group=p.add_mutually_exclusive_group()
+    group._group_actions.append(next(a for a in p._actions if a.dest=='configuration'))
+    group.add_argument('--address',help="The project's address, copied from Connect in the Workspace, instead of configuration.json")
+    return p
+
+
 def credentials_path(config):return auth.default_path(config['url'],config['project'])
 
 
@@ -150,6 +167,7 @@ def parser():
             p.add_argument('--write',action='store_true',help='Request permission to publish results')
             p.add_argument('--no-browser',action='store_true')
             keyed(p,'Save a project access key from your account page instead of signing in (or set OPHIOLITE_ACCESS_KEY)')
+            address_option(p)  # E231 s0
         if name in ('prepare','run','publish'):p.add_argument('--work',type=Path,default=Path('run'))
         if name=='correct':
             for field in ('start','stop','offset'):p.add_argument('--'+field,type=float,required=True)
@@ -322,6 +340,8 @@ def parser():
     holders=project(sub.add_parser('holders',help='Which applications hold which version of the items you may read'))  # E171 s1
     holders.add_argument('--item',metavar='ID',help='Only this item (default: every item you may read)')
     holders.add_argument('--project',dest='holders_project',help='The project (default: the configuration\'s)')
+    catalog=project(sub.add_parser('catalog',help='The data assets you may read: recent (newest change first) or summary (counted by profile)'))  # E221 s0
+    catalog.add_argument('action',choices=['recent','summary'])
     survey=project(sub.add_parser('survey',help='One survey: its members and relations you may read, at a revision or as of now'))
     survey.add_argument('survey_id',metavar='ID')
     survey_when=survey.add_mutually_exclusive_group()
@@ -565,7 +585,7 @@ def parser():
         which.add_argument('--name',help='The item by the name it is called'+(' (only this item)' if not item else ''))
         p.add_argument('--type',help="With --name: the item's type, such as horizon or 'well log'")
         return p
-    named(held(sub.add_parser('check',help='Say what is newer than what you hold, what is new and what you can no longer see')))
+    address_option(named(held(sub.add_parser('check',help='Say what is newer than what you hold, what is new and what you can no longer see'))))
     get=named(held(sub.add_parser('get',help='Get the latest version of an item into a new or held folder; you then hold it')),item='The item id from ophiolite data list')
     get.add_argument('--output',type=Path,required=True,help='Where to save it')
     stay=get.add_mutually_exclusive_group()
@@ -583,8 +603,9 @@ def parser():
     send.add_argument('--rights-confirmed',dest='rights_confirmed',action='store_true',help='With --of an upload: I may share this version')  # E70d
     send.add_argument('--made-for',dest='made_for',action='append',type=_exact_version,metavar='ITEM@VERSION',  # "revision" is an internal word (test_cli_exchange BANNED)
                       help='An exact version this file was made for, as ophiolite exchange made-for prints it (repeat, 1-32)')  # E192 s2
-    named(held(sub.add_parser('made-for',help='Say which exact version an item means now, to send a file made for it; nothing is changed')),
-          item='The item id from ophiolite data list')  # E192 s2: the first answer
+    address_option(get);address_option(send)  # E231 s0
+    address_option(named(held(sub.add_parser('made-for',help='Say which exact version an item means now, to send a file made for it; nothing is changed')),
+                         item='The item id from ophiolite data list'))  # E192 s2: the first answer
     # E96: checks against a reference (`check` above is E70a's exchange command and stays)
     checks=sub.add_parser('checks',help='Checks against a reference: publish, list, compare a result with a file, and who may publish')
     verbs=checks.add_subparsers(dest='action',required=True)
@@ -1569,6 +1590,24 @@ def _holders(args,client):
     found=client.holders(args.item)
     words='\n'.join(_held_words(r) for r in found['rows'])
     return done(args,words or 'Nobody you may see holds a copy.',found)
+
+
+def _changed_by(by,at,names):
+    """E221 s0 (D-4): who changed an item last and when, never an id: a name, or the reason there is none."""
+    if by is None or at is None:return 'changed by: not recorded'
+    return 'changed by %s on %s' % (names.get(by,'someone not named to you'),at)
+
+
+def _catalog(args,client):
+    """E221 s0: `data catalog recent|summary`, read whole; --json is the served document (ophiolite.data-assets/1)."""
+    if args.action=='summary':
+        found=client.data_asset_summary();names=found['display']['member_names']
+        lines=['%s: %s, %s' % (p['profile'],_plural(p['items'],'item','items'),_changed_by(p['updated_by'],p['updated_at'],names)) for p in found['profiles']]
+        lines.append('Wells: %d; wellbores: %d' % (found['wells'],found['wellbores']))
+        return done(args,'\n'.join(lines),found)
+    found=client.data_assets();names=found['display']['member_names']
+    words='\n'.join('%s (%s), %s' % (r['name'] or 'An unnamed item',r['profile'] or r['kind'],_changed_by(r['updated_by'],r['updated_at'],names)) for r in found['rows'])
+    return done(args,words or 'You may read no data assets in this project.',found)
 
 
 def _plural(count,one,many):
@@ -2782,7 +2821,7 @@ def _main(argv=None):
     if args.command=='trajectories' and getattr(args,'describe',False):  # E160 s0 C4: before any configuration is read
         from .trajectories import DESCRIBE_LATER
         raise Refused(DESCRIBE_LATER)
-    config=configuration(args.configuration)
+    config=addressed(args.address) if getattr(args,'address',None) is not None else configuration(args.configuration)  # E231 s0
     if getattr(args,'upload_project',None):config={**config,'project':args.upload_project}  # E55: ophiolite upload --project
     if getattr(args,'holders_project',None):config={**config,'project':args.holders_project}  # E171 s1: ophiolite data holders --project
     if getattr(args,'trajectory_scope',None):  # E134: --scope project:ID (your own work); s4: members:ID (the consenting members' work)
@@ -2850,6 +2889,7 @@ def _main(argv=None):
         if args.command=='find':return _find(args,client)  # E145 s3
         if args.command in ('surveys','survey'):return _surveys(args,client)  # E142 s1
         if args.command=='holders':return _holders(args,client)  # E171 s1
+        if args.command=='catalog':return _catalog(args,client)  # E221 s0
         if args.command=='affected':return _affected(args,client)  # E177 s1
         if args.command=='try':return _try(args,client)  # E150 s1b
         if args.command=='procedures':return _catalogue(args,client)  # E105b: the project's catalogue

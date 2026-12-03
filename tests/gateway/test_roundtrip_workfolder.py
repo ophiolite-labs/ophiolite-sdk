@@ -42,14 +42,29 @@ def listing(p):
     return sorted(str(x.relative_to(p)) for x in p.rglob('*')) if p.exists() else None
 
 
+def test_the_forbidden_roots_name_the_real_protected_folders():
+    """Read only: the refusal below runs against stand-ins, so this pins what they stand in for."""
+    assert wf.DEFAULT == (Path('/tmp'), Path.home() / 'ophiolite-staging', Path('/mnt/HC_Volume_107082112/osd-deposits'),
+                          Path('/mnt/HC_Volume_107082112/licensed-data'))
+    assert wf.forbidden_roots()[4] == Path(os.path.realpath(wf.tempfile.gettempdir()))
+
+
 @pytest.mark.parametrize('where', ['/tmp', '~/ophiolite-staging', 'deposits', 'licensed', 'repository', 'gettempdir'])
-def test_create_refuses_before_any_write_where_a_round_trip_may_not_write(where):
-    path = {'/tmp': Path('/tmp'), '~/ophiolite-staging': Path.home() / 'ophiolite-staging', 'deposits': wf.VOLUME / 'osd-deposits/terranubis',
-            'licensed': wf.VOLUME / 'licensed-data', 'repository': ROOT / 'conformance', 'gettempdir': Path(wf.tempfile.gettempdir())}[where]
-    before = sorted(os.listdir(path)) if path.is_dir() and os.access(path, os.R_OK) else None
+def test_create_refuses_before_any_write_where_a_round_trip_may_not_write(where, tmp_path, monkeypatch):
+    # Stand-in roots under tmp_path, never the real ones: a create that wrote before its check would otherwise write
+    # into the protected folders, and a shared /tmp changes under other processes (main's Visual 46097823372).
+    roots = {w: tmp_path / w.strip('/~') for w in ('/tmp', '~/ophiolite-staging', 'gettempdir')}
+    roots.update(deposits=tmp_path / 'volume/osd-deposits/terranubis', licensed=tmp_path / 'volume/licensed-data',
+                 repository=tmp_path / 'repo/conformance')
+    for p in roots.values(): p.mkdir(parents=True)
+    (tmp_path / 'repo/.git').mkdir()
+    monkeypatch.setattr(wf, 'DEFAULT', (roots['/tmp'], roots['~/ophiolite-staging'], tmp_path / 'volume/osd-deposits', roots['licensed']))
+    monkeypatch.setattr(wf.tempfile, 'gettempdir', lambda: str(roots['gettempdir']))
+    path = roots[where]
+    before = sorted(os.listdir(path))
     with pytest.raises(wf.Refused):
         wf.WorkFolder.create(path)
-    assert (sorted(os.listdir(path)) if path.is_dir() and os.access(path, os.R_OK) else None) == before
+    assert sorted(os.listdir(path)) == before
 
 
 def test_a_volume_reached_through_a_link_into_a_forbidden_root_is_refused(volume, tmp_path):

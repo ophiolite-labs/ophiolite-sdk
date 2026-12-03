@@ -372,9 +372,13 @@ EXPORT_PROFILE = {'seismic-3d': 'segy/1', 'horizons': 'points-csv/1', 'wellbore-
                   'wellbore-logs': 'las2/1', 'seismic-2d': 'segy-line/1', 'faults': 'opendtect-faultsticks/1', 'time-depth': 'time-depth-csv/1',
                   'tops': 'well-tops-csv/1'}  # E137 s0 D-01 (R1-6): what this SDK lands; each value is its kind's catalogue profile
 NATIVE_PROFILE = 'segy/2'  # E140 s3 C5 (D-S): a cube the export wrote as 8-bit codes lands as the 8-bit cube; every other cube as segy/1
+SPARSE_PROFILE = 'segy/3'  # h-cube-nulls-stated C3: a cube the export wrote with positions left out
 UNDEFINED_DECLARED = {-128: '-128', None: 'none'}  # E140 s3 C5: the export's code for no value as the segy/2 declaration's choice
 MAX_NODES = 100_000  # E139: the nodes a deployment that does not state its `horizon_nodes` takes (e8's B5 ruling, 29 Oct)
 TOO_MANY_NODES = 'This horizon has more nodes than Ophiolite takes ({:,}).'  # E139: the deployment's M, by number
+MAX_POSITIONS = 1_000_000  # h-cube-nulls-stated C3: a deployment that does not state `max_traces` (segy.MAX_TRACES)
+TOO_MANY_POSITIONS = ('The cube %s has %s positions on its grid, those without a trace counted; this deployment reads a cube of '
+                      'at most %s.')
 READ_BACK = '%s reads back from Ophiolite with another value than its file at node %d.' + NOT_WRITTEN  # E139 s2 (S2-12)
 WINDOW = 16  # E139 s2 (S2-12): the nodes compared in order from the middle of a horizon, besides its first and last
 SECOND_PATH = 'The derived file %s has the same bytes as %s; a file has one path in a pack (the mirror holds one copy per SHA-256).'
@@ -509,11 +513,21 @@ def exported(out, defn, raw_definition):
     try: raw = (folder / 'derived.json').read_bytes(); report = json.loads(raw)
     except (OSError, ValueError): wrong()
     archive = defn['inputs'][0]
-    if not isinstance(report, dict) or report.get('format') != starter_archive.REPORT or report.get('record_id') != defn['record_id'] \
+    if not isinstance(report, dict) or not (report.get('format') == starter_archive.REPORT or absent_ok(report)) or report.get('record_id') != defn['record_id'] \
             or report.get('definition') != sha256(raw_definition) or not isinstance(report.get('archive'), dict) or report['archive'].get('sha256') != archive['sha256'] \
             or not isinstance(report.get('survey'), dict) or not isinstance(report.get('derived'), list) or not isinstance(report.get('files'), list):
         wrong()
     return report, raw, folder
+
+
+def absent_ok(report):
+    """h-pack-outline-optional C1: a /2 report states its outline is absent: `outline` null and `outline_absent` exactly
+    {reason (a closed list), crs, sentence}, both non-empty strings. A /1 report is read as before, its outline unchecked."""
+    from . import starter_archive
+    a = report.get('outline_absent')
+    return report.get('format') == starter_archive.REPORT2 and 'outline' in report and report['outline'] is None and isinstance(a, dict) \
+        and set(a) == {'reason', 'crs', 'sentence'} and a['reason'] in starter_archive.ABSENT_REASONS \
+        and all(isinstance(a[k], str) and a[k] for k in ('crs', 'sentence'))
 
 
 def inventory(report, folder, archive, out, *, readers=None, export_profile=None):
@@ -542,13 +556,18 @@ def inventory(report, folder, archive, out, *, readers=None, export_profile=None
         derived.append({**d, 'kind': f['kind'], 'object': f.get('object'), 'local': p,
                         **({'of': f.get('of')} if f['kind'] == 'seismic-2d' else {}),  # E137 s1: the dataset's line count (D84's M)
                         **({'form': '2d', 'line': f.get('line')} if f.get('form') == '2d' else {}),  # E137 s6b D-3
-                        **({'form': native_form.FORM, 'undefined_code': f['undefined_code']} if starter_archive.native(f) else {})})  # E140 s3 C5 (D-S)
+                        **({'form': native_form.FORM, 'undefined_code': f['undefined_code']} if starter_archive.native(f) else {}),  # E140 s3 C5 (D-S)
+                        **({'absent': starter_archive.sparse_stated(f), 'nulls': f['nulls'],  # h-cube-nulls-stated C3: with its grid's positions
+                            'positions': len(starter_archive.steps(f['axes']['inline'])) * len(starter_archive.steps(f['axes']['crossline']))} if 'nulls' in f else {})})
     return derived
 
 
 def landing_profile(d):
-    """E140 s3 C5 (D-S): the profile a derived file lands as, per file: an 8-bit cube as segy/2, else its kind's."""
+    """E140 s3 C5 (D-S): the profile a derived file lands as, per file: an 8-bit cube as segy/2, else its kind's.
+    h-cube-nulls-stated C3: a cube with positions without a trace lands as a cube as published (segy/3), whose read
+    answers state each such position by the mask."""
     from . import starter_archive
+    if d.get('absent'): return SPARSE_PROFILE
     return NATIVE_PROFILE if starter_archive.native(d) else EXPORT_PROFILE[d['kind']]
 
 
@@ -569,7 +588,8 @@ def declarations(survey, kinds):
     if kinds & {'seismic-3d', 'horizons'} and (domain, survey.get('zunit')) not in (('time', 'ms'), ('depth', 'm')):
         refuse(DOMAIN % (survey.get('zdomain'), survey.get('zunit')))
     if 'seismic-2d' in kinds and (domain, survey.get('zunit')) != ('time', 'ms'): refuse(LINE_DOMAIN % (survey.get('zdomain'), survey.get('zunit')) + NOT_WRITTEN)
-    crs, xy = known(survey.get('crs')), known(survey.get('xyunit'))
+    from . import starter_archive
+    crs, xy = known(starter_archive.effective_crs(survey)), known(survey.get('xyunit'))  # h-survey-crs-stated C2: else the system stated at export
     return {'seismic-3d': {'crs': crs, 'z_domain': known(domain)}, 'seismic-2d': {'crs': crs, 'z_domain': known(domain)},
             'horizons': {'crs': crs, 'xy_unit': xy, 'z_meaning': known(domain), 'z_unit': known(survey.get('zunit')), 'positive': 'down'},
             'wellbore-paths': {'crs': crs, 'xy_unit': xy, 'depth_unit': known(survey.get('depth_unit')), 'tvdss_datum': 'MSL',
@@ -596,6 +616,13 @@ def horizon_nodes(client):
     if not hasattr(client, 'served_limits'): return MAX_NODES
     stated = client.served_limits().get('horizon_nodes')
     return stated if isinstance(stated, int) and not isinstance(stated, bool) and stated > 0 else MAX_NODES
+
+
+def cube_positions(client):
+    """h-cube-nulls-stated C3: the positions one cube's grid may have, as the deployment states it (`max_traces`, which
+    segy/3 compares with the grid's positions, absent ones counted); else MAX_POSITIONS."""
+    stated = client.served_limits().get('max_traces') if hasattr(client, 'served_limits') else None
+    return stated if isinstance(stated, int) and not isinstance(stated, bool) and stated > 0 else MAX_POSITIONS
 
 
 def read_back(name, path, unit):
@@ -745,15 +772,18 @@ def _expected(derived):
         i0, i1, step = axes['inline']
         return i0 + step * (((i1 - i0) // step) // 2)
     axes, headers, inline, line = starter_archive.cube_inline(cube['local'], cube['path'], middle,
-                                                              *([cube['undefined_code']] if starter_archive.native(cube) else []))  # E140 s3 C5: codes decoded
+                                                              *([cube['undefined_code']] if starter_archive.native(cube) else [False]),  # E140 s3 C5: codes decoded
+                                                              absent=cube.get('absent', 0))
     lines = affine(headers)
     c0, c1, cstep = axes['crossline']
+    held = [c for i, c, _, _ in headers if i == inline]  # h-cube-nulls-stated C3: the inline's traces; every crossline unless some are left out
     count = axes['z'][2]
     picks = [0, (len(line) - 1) // 2, len(line) - 1]
     k = (count - 1) // 2
     doc = {'schema': PY_EXPECTED_FORMAT, 'cube': cube['path'], 'inline': inline, 'crosslines': [c0, c1, cstep], 'z': axes['z'],
-           'samples': [{'crossline': c0 + cstep * n, 'index': k, 'value': line[n][k]} for n in picks],
-           'inline_sum': math.fsum(v for trace in line for v in trace), 'wells': wells_at(derived, lines)}
+           'samples': [{'crossline': held[n], 'index': k, 'value': line[n][k]} for n in picks],
+           'inline_sum': math.fsum(v for trace in line for v in trace), 'wells': wells_at(derived, lines),
+           **({'gaps': [c for c in range(c0, c1 + 1, cstep) if c not in held]} if cube.get('absent') else {})}  # C3: the inline's crosslines without a trace
     return {**doc, 'schema': PY_EXPECTED_LINES, 'lines': [line_expected(d) for d in lines_of]} if lines_of else doc
 
 
@@ -793,6 +823,7 @@ def line_expected(d):
 
 NOTEBOOK = Path(__file__).resolve().parent / 'templates' / 'starter-pack'  # the packaged notebook: its script and its built .ipynb
 ORACLE_PYTHON = {'compared': ['nothing yet: the pack notebook has not been run on this pack (ophiolite starter python)'], 'values': 0, 'differences': 0, 'seed': 0}
+PY_GAPS_LINE = 'inline %d: %d crosslines without a trace, read from the trace headers'  # h-cube-nulls-stated C3
 PY_FAULTS_LINE = 'faults: not drawn; the pack notebook does not read fault sticks'  # E137 s2 D-8: last, for a pack with faults
 PY_TD_LINE = 'Time-depth model %s: %d pairs checked'  # E137 s3 D-8 (V): one per model the notebook compared, before PY_FAULTS_LINE
 PY_TOPS_LINE = 'Tops %s: %d tops checked'  # E137 s4 D-9: one per well's tops the notebook compared, after PY_TD_LINE
@@ -950,6 +981,7 @@ def archived(definition_path, out, catalogue, verification, custody):
         # B5: a horizon's nodes, compared at build with the deployment's M (E139); over it is recorded, never uploaded
         landings.append({'name': d['path'], 'path': d['local'], 'sha256': d['sha256'], 'profile': landing_profile(d), 'declared': own(d),
                          'kind': d['kind'], 'from': d['from'], **({'nodes': nodes(d['local'])} if d['kind'] == 'horizons' else {}),
+                         **({'positions': d['positions']} if d.get('absent') else {}),  # h-cube-nulls-stated C3: bounded before the first upload
                          **({'lines': {'field': LINES_OF % ds, 'unit': None, 'value': '%d of %d' % (lines[ds], d['of'])}} if ds else {})})
     sources = licences(defn, evidence)
     lic = computed_licence(sources)
@@ -1027,6 +1059,10 @@ def build(client, definition_path, out, *, catalogue, verification, custody, exp
     replaced(out / 'evidence.json', evidence_raw)
     def save(): replaced(journal_path, dumped(journal))
     save()
+    if any('positions' in i for i in p['landings']):  # h-cube-nulls-stated C3: before the first upload, a position without a trace counted
+        most = cube_positions(client)
+        for i in p['landings']:
+            if i.get('positions', 0) > most: refuse(TOO_MANY_POSITIONS % (i['name'], format(i['positions'], ','), format(most, ',')) + NOTHING_SENT)
     runs, entries = UploadRuns(client), []
     limit = horizon_nodes(client) if any('nodes' in i for i in p['landings']) else None  # E139: M, read once
     for i in p['landings']:
@@ -1112,7 +1148,8 @@ def survey_context(facts):
 def survey_wells(client, p, facts, landed, authority, digest):
     """D-W: {well: entity id} of every well the export's files name, made by one wells-table import under AUTHORITY
     (keys <container>/<well>, reused when present), and each landed well file associated with its well once."""
-    names = sorted({p['objects'][n][1] for n in landed if p['objects'][n][0] in WELL_KINDS})
+    from . import starter_archive
+    names =sorted({p['objects'][n][1] for n in landed if p['objects'][n][0] in WELL_KINDS})
     heads = {p['objects'][n][1]: first_station(p['objects'][n][2], n) for n in landed if p['objects'][n][0] == 'wellbore-paths'}
     names = [w for w in names if w in heads]  # a well with no positions file has no head to make it from
     if not names: return {}
@@ -1128,7 +1165,8 @@ def survey_wells(client, p, facts, landed, authority, digest):
             path = Path(folder) / 'wells.csv'
             path.write_bytes(('id,name,x,y\r\n' + rows).encode('utf-8'))
             done = client.imports.from_table(path, 'wells', {'id': 'id', 'name': 'name', 'x': 'x', 'y': 'y'}, authority=authority,
-                                             declarations={'crs': facts.get('crs') or 'unknown', 'depth_unit': facts.get('depth_unit') or 'unknown',
+                                             declarations={'crs': starter_archive.effective_crs(facts) or 'unknown',  # h-survey-crs-stated C2
+                                                           'depth_unit': facts.get('depth_unit') or 'unknown',
                                                            'depth_kind': 'MD', 'depth_reference': OPENDTECT_MD_REFERENCE},
                                              command_id=hashlib.sha256(('%s:%s:wells:%s' % (client.project, digest, sha256(rows.encode()))).encode()).hexdigest()[:32])
         if (done.get('run') or {}).get('state') != 'complete': refuse(WELLS_FAILED % (done.get('run') or {}).get('state'))
@@ -1768,9 +1806,11 @@ def python_oracle(result, faults=False, h2d=False):
     pack with FAULTS, PY_FAULTS_LINE last. E137 s3 D-8: a result with `time_depth` (a pack with models) says each
     model's pairs checked, two values per pair and one count per model. E137 s4 D-9: a result with `tops` (a pack with
     tops) says each well's tops checked, a name and a depth per top and one count per well, after the models."""
-    if not RESULT_KEYS <= set(result) or set(result) - RESULT_KEYS - {'lines', 'time_depth', 'tops'} or result['differences'] != []: raise ValueError('not a passing result')
+    if not RESULT_KEYS <= set(result) or set(result) - RESULT_KEYS - {'lines', 'time_depth', 'tops', 'gaps'} or result['differences'] != []: raise ValueError('not a passing result')
     cube = result['inline'] is not None  # E137 s1 D-4: a pack of lines may hold no cube
     lines = ['inline %d: %d samples and the inline sum read with segyio' % (result['inline'], len(result['samples']))] if cube else []
+    if 'gaps' in result:  # h-cube-nulls-stated C3: a cube with positions without a trace; the inline's gaps, one value
+        lines.append(PY_GAPS_LINE % (result['inline'], len(result['gaps'])))
     for w in result['wells']:
         logs = '; %d curves from %s to %s read with lasio' % (w['curves'], *w['depth']) if w['curves'] is not None else '; positions only'
         at = 'projected to inline %.2f, crossline %.2f' % (w['inline'], w['crossline']) if w['inline'] is not None else 'not projected (no cube)'
@@ -1780,7 +1820,7 @@ def python_oracle(result, faults=False, h2d=False):
                      % (line['object'], line['traces']))
     if cube: lines.append('plotted: the inline image and %d well lines, read back from the figure' % len(result['plotted']['wells']))
     if 'line' in result['plotted']: lines.append('plotted: line %s, read back from the figure' % result['plotted']['line']['object'])
-    values = (len(result['samples']) + 1 if cube else 0) + sum((2 if w['inline'] is not None else 0) + (3 if w['curves'] is not None else 0) for w in result['wells']) \
+    values = (len(result['samples']) + 1 + ('gaps' in result) if cube else 0) + sum((2 if w['inline'] is not None else 0) + (3 if w['curves'] is not None else 0) for w in result['wells']) \
         + sum(4 * line['traces'] + 3 + len(line['samples']) + 2 for line in result.get('lines', [])) \
         + sum(2 * m['pairs'] + 1 for m in result.get('time_depth', [])) + sum(2 * t['tops'] + 1 for t in result.get('tops', []))
     lines += [PY_TD_LINE % (m['well'], m['pairs']) for m in result.get('time_depth', [])]

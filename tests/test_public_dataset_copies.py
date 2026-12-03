@@ -172,3 +172,110 @@ def test_a_notice_that_cannot_be_written_leaves_nothing_saved(tmp_path, monkeypa
         download({'public_dataset': link()}, tmp_path)
     assert 'was not saved' in str(refused.value)
     assert list(tmp_path.iterdir()) == []
+
+
+# === E212 s1b C4 (T4a-T4h): every public dataset an item records, keyed by (dataset, object) ================================
+
+MIXED = "The files of this bundle are not under one open licence; each file's terms are in its descriptor."
+CREDIT_A = 'Contains synthetic wells A, used under synthetic terms A.'
+CC_BY = {'spdx': 'CC-BY-4.0', 'redistribution': 'allowed', 'attribution': 'required', 'share_alike': False}
+TERMS_A = {'spdx': None, 'redistribution': 'allowed', 'attribution': 'required', 'share_alike': False}
+
+
+def record(dataset='synthetic-a', spdx=None, statements=(CREDIT_A,), obj=OBJECT_A, notice=None):
+    """The `public-dataset` record a gateway keeps (a derived result's parent, a kept wells table's rows): a link's
+    dataset, object, licence, statements and sources, without the member, time and run."""
+    made = link(dataset, spdx, statements, obj, notice)
+    return {'kind': 'public-dataset', **{k: made[k] for k in ('dataset', 'object_sha256', 'statements', 'licence', 'sources')}}
+
+
+def recorded(*records):
+    return {'public_sources': {'records': list(records), 'lines': []}}
+
+
+# --- T4a: a record alone: the citation and the NOTICE name it --------------------------------------------------------------
+
+def test_a_record_alone_gives_the_licence_credits_and_notice(tmp_path):
+    only = record()
+    assert export_citation.licences(items(recorded(only))) == [TERMS_A]
+    assert export_citation.licence_of(items(recorded(only))) == (None, CREDIT_A + ' ' + MIXED)
+    download(recorded(only), tmp_path)
+    assert (tmp_path / 'log.las.NOTICE.txt').read_text(encoding='utf-8') == (
+        'This file is from the public dataset synthetic-a.\n\n'
+        "Licence: the publisher's own terms (no SPDX identifier); see each source below\n"
+        'Redistribution: allowed. Attribution: required. Shared alike: no.\n\n'
+        'Credits:\n  ' + CREDIT_A + '\n\n'
+        'Sources:\n  synthetic/source-a: Synthetic terms A (no SPDX identifier); https://example.org/synthetic/terms-a\n\n'
+        'Dataset object SHA-256: ' + OBJECT_A + '\n')
+
+
+# --- T4b: two datasets with different licences: not one licence, though the first alone is open -----------------------------
+
+def test_two_records_with_different_licences_are_not_one_licence():
+    first, second = record(spdx='CC-BY-4.0'), record(dataset='synthetic-b', obj=OBJECT_B, statements=('Credit B.',))
+    assert export_citation.licence_of(items(recorded(first))) == ({'spdx': 'CC-BY-4.0'}, None)  # the first alone: open
+    assert export_citation.licences(items(recorded(first, second))) == [export_citation.NOT_ONE]
+    assert export_citation.licence_of(items(recorded(first, second))) == (None, CREDIT_A + ' Credit B. ' + MIXED)
+
+
+# --- T4c: one CC BY record: its licence and no notice (the contract's rule kept) --------------------------------------------
+
+def test_one_cc_by_record_gives_its_licence_and_no_notice():
+    assert export_citation.licence_of(items(recorded(record(spdx='CC-BY-4.0')))) == ({'spdx': 'CC-BY-4.0'}, None)
+
+
+# --- T4d: a null SPDX record names its sources' notice ----------------------------------------------------------------------
+
+def test_a_null_spdx_record_names_its_sources_notice():
+    stated = record(notice='Synthetic notice: credit the synthetic publisher.')
+    assert export_citation.licence_of(items(recorded(stated))) == (
+        None, CREDIT_A + ' Synthetic notice: credit the synthetic publisher. ' + MIXED)
+
+
+# --- T4e: a link and a record of the same object: one section, the link's NOTICE -------------------------------------------
+
+def test_a_link_and_a_record_of_the_same_object_are_one(tmp_path):
+    linked = link(spdx='CC-BY-4.0')
+    both = {'public_dataset': linked, **recorded(record(spdx='CC-BY-4.0'))}
+    assert export_citation.records_of(both) == [linked]
+    download(both, tmp_path)
+    assert (tmp_path / 'log.las.NOTICE.txt').read_text(encoding='utf-8') == export_citation.notice_text(linked)
+
+
+# --- T4f: one dataset, two objects with different terms: both survive --------------------------------------------------------
+
+def test_two_objects_of_one_dataset_keep_both_terms(tmp_path):
+    a = record(statements=('Credit A1.',))
+    b = record(spdx='CC-BY-4.0', statements=('Credit A2.',), obj=OBJECT_B)
+    assert export_citation.licences(items(recorded(a, b))) == [export_citation.NOT_ONE]
+    assert export_citation.credits(items(recorded(a, b))) == ['Credit A1.', 'Credit A2.']
+    download(recorded(a, b), tmp_path)
+    assert (tmp_path / 'log.las.NOTICE.txt').read_text(encoding='utf-8') == (
+        'This file is from the public dataset synthetic-a.\n\n'
+        "Licence: the publisher's own terms (no SPDX identifier); see each source below\n"
+        'Redistribution: allowed. Attribution: required. Shared alike: no.\n\n'
+        'Licence: CC-BY-4.0\n'
+        'Redistribution: allowed. Attribution: required. Shared alike: no.\n\n'
+        'Credits:\n  Credit A1.\n  Credit A2.\n\n'
+        'Sources:\n  synthetic/source-a: Synthetic terms A (no SPDX identifier); https://example.org/synthetic/terms-a\n'
+        '  synthetic/source-a: CC-BY-4.0; https://example.org/synthetic/terms-a\n\n'
+        'Dataset object SHA-256: ' + OBJECT_A + '\nDataset object SHA-256: ' + OBJECT_B + '\n')
+
+
+# --- T4g: credits are unioned over items and records, each line once, in order -----------------------------------------------
+
+def test_credits_are_unioned_in_order():
+    one = record(statements=('Credit 1.', 'Credit 2.'))
+    two = record(dataset='synthetic-b', obj=OBJECT_B, statements=('Credit 2.', 'Credit 3.'))
+    three = record(dataset='synthetic-c', obj='c' * 64, statements=('Credit 4.',))
+    assert export_citation.credits(items(recorded(one), recorded(two, three))) == ['Credit 1.', 'Credit 2.', 'Credit 3.', 'Credit 4.']
+
+
+# --- T4h: a NOTICE for records that cannot be written leaves nothing saved ---------------------------------------------------
+
+def test_a_records_notice_that_cannot_be_written_leaves_nothing_saved(tmp_path, monkeypatch):
+    def full(destination, text): raise OSError(28, 'No space left on device')
+    monkeypatch.setattr(client_module, 'save_text', full)
+    with pytest.raises(Refused):
+        download(recorded(record()), tmp_path)
+    assert list(tmp_path.iterdir()) == []

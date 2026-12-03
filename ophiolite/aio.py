@@ -114,6 +114,8 @@ class AsyncClient(Client):
         async def holders(self, item: str | None = None) -> dict[str, Any]: ...  # type: ignore[override]
         async def affected(self, item: str, *, against: str = 'head') -> dict[str, Any]: ...  # type: ignore[override]
         async def receipts(self, item: str, revision: str) -> dict[str, Any]: ...  # type: ignore[override]
+        async def data_assets(self) -> dict[str, Any]: ...  # type: ignore[override]
+        async def data_asset_summary(self) -> dict[str, Any]: ...  # type: ignore[override]
         async def find(self, organization: str, text: str | None = None, *, method: str | None = None, kinds=None,  # type: ignore[override]
                        well=None, bbox=None, since=None, until=None, published_by=None, projects=None, include_archived: bool = False,
                        limit: int = 20, cursor: str | None = None) -> SearchAnswer | SearchAnswerByMeaning: ...
@@ -329,13 +331,14 @@ class AsyncClient(Client):
         # E16
         from .bundle import write_bundle
         chosen=self._slice_choice(slices)
+        names={item['asset_id']:item['name'] async for item in self.assets() if isinstance(item,dict) and isinstance(item.get('asset_id'),str)}  # h-f3-sample-names: one traversal
         volume=await self.read_data(asset,revision)
         read=[await self.read_slice(asset,revision,axis,label,volume=volume) for axis,label in chosen]
         state={}
         volume.source_record,volume.sender=await self._provenance_parts(asset,revision,state)  # E122 s5b; E182 s2b
         _warn_source_records_omitted(state.get('omitted'))
         return await anyio.to_thread.run_sync(lambda:write_bundle(destination,[({'asset_id':asset,'revision':revision,'curves':[],'slices':[{'axis':a,'label':l} for a,l in chosen]},(volume,read))],
-                                                                  source_records_omitted=state.get('omitted')))
+                                                                  source_records_omitted=state.get('omitted'),names=names))
 
     async def provenance(self,asset,revision) -> Provenance:  # type: ignore[override]
         """Where one exact version came from, as the server records it; see Client.provenance()."""
@@ -442,6 +445,11 @@ class AsyncClient(Client):
         """Every page of which member's application holds which version, as a list; see Client.holder_pages()."""
         # E171 s1
         return await self._listed('holder_pages',item,limit=limit)
+
+    async def data_asset_pages(self,*,limit=None) -> list[dict[str, Any]]:  # type: ignore[override]
+        """Every page of the data assets you may read, newest change first, as a list; see Client.data_asset_pages()."""
+        # E221 s0
+        return await self._listed('data_asset_pages',limit=limit)
 
     async def affected_pages(self,item,*,against='head',limit=None) -> list[dict[str, Any]]:  # type: ignore[override]
         """Every page of what rests on the versions of an item other than its newest, as a list; see Client.affected_pages()."""
@@ -588,6 +596,7 @@ for _name in ('configure','start','run_input','publish','download','results','hi
               'holders',  # E171 s1
               'affected',  # E177 s1
               'receipts',  # E184 s0a
+              'data_assets','data_asset_summary',  # E221 s0
               'find','find_log'):  # adhoc-async-client-find
     setattr(AsyncClient,_name,_async_application(_name))
 

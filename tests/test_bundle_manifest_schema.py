@@ -47,8 +47,10 @@ def released(version):
 V2 = sorted((p.name for p in RELEASED_DIR.iterdir() if p.name.startswith('2.') and (p / 'manifest.json').is_file()), key=lambda v: int(v.split('.')[1]))
 
 
-def test_the_schema_is_two_twenty():
-    assert SCHEMA['x-ophiolite'] == {'id': 'ophiolite.portable-bundle/2', 'version': '2.20.0', 'lifecycle': 'preview'}
+def test_the_schema_is_two_twenty_two():
+    """E225 s0 C4: 2.22.0 adds the dlis-well-log type (test_dlis_curves validates such a bundle); nothing else."""
+    assert SCHEMA['x-ophiolite'] == {'id': 'ophiolite.portable-bundle/2', 'version': '2.22.0', 'lifecycle': 'preview'}  # E211 s3: 2.21 volume and path; E225 s0: 2.22 DLIS
+    assert 'dlis-well-log' in SCHEMA['$defs']['BundleAssetV2']['properties']['type']['enum']
 
 
 @pytest.mark.parametrize('version', V2)

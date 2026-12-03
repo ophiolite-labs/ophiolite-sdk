@@ -15,6 +15,8 @@ NO_PUBLISHER = 'A citation names its publisher: this project is not in an organi
 ORGANISATION_ONLY = 'No selected version names a person who made it, so the organisation is the creator.'  # R-3
 DESCRIPTORS = ['ro-crate-metadata.json', 'croissant.json', 'datacite.json']
 PUBLIC_DATASET = 'ophiolite.public-dataset-link/1'  # E212 s1: the link a describe answers as `public_dataset`
+RECORD_KIND = 'public-dataset'  # E212 s1b: a `public_sources` record naming a public dataset (not an unchanged copy)
+NOT_ONE = {'spdx': None, 'redistribution': 'mixed', 'attribution': 'required', 'share_alike': False}  # E212 s1b: the datasets differ: no open licence
 MAX_NOTICE = 1000  # the citation's notice (citation-schema)
 NOTICE_TOO_LONG = ('The credits of the public datasets in this export do not fit in a citation notice (%d of at most 1000 '
                    'characters). Export fewer datasets at a time, or export without a title.')
@@ -78,7 +80,10 @@ def stories(client, selections):
 
 
 def _descriptor(read):
-    return read._wire_descriptors[0] if hasattr(read, '_wire_descriptors') else getattr(read, '_wire_descriptor', None)
+    if hasattr(read, '_wire_descriptors'): return read._wire_descriptors[0]
+    descriptor = getattr(read, '_wire_descriptor', None)
+    kept = getattr(read, 'kept_public_sources', None)  # E212 s1b: a kept wells table, credited by its package download
+    return {**(descriptor or {}), 'public_sources': kept} if isinstance(kept, dict) else descriptor
 
 
 def link_of(descriptor):
@@ -87,32 +92,47 @@ def link_of(descriptor):
     return link if isinstance(link, dict) and link.get('schema') == PUBLIC_DATASET else None
 
 
+def records_of(descriptor):
+    """E212 s1b: every public dataset an item records: its link (E212 s1) and each `public-dataset` record of its
+    `public_sources` (a derived result's parents, a kept wells table's rows), once per (dataset, object) as the gateway
+    keys them; in that order."""
+    stated = (descriptor or {}).get('public_sources')
+    records = [r for r in ((stated or {}).get('records') or []) if isinstance(stated, dict) and isinstance(r, dict) and r.get('kind') == RECORD_KIND]
+    out, seen = [], set()
+    for r in [link_of(descriptor)] + records:
+        if r is None or (r.get('dataset'), r.get('object_sha256')) in seen: continue
+        seen.add((r.get('dataset'), r.get('object_sha256'))); out.append(r)
+    return out
+
+
 def licences(items):
-    """Each read's licence in item order (D4): the public dataset's licence as linked (E212 s1), else the catalogue
-    licence (`acquisition.listed_in.licence`), else None."""
+    """Each read's licence in item order (D4): the one licence every public dataset it records shares (E212 s1, s1b),
+    or NOT_ONE when they differ; else the catalogue licence (`acquisition.listed_in.licence`), else None."""
     out = []
     for _, read in items:
         descriptor = _descriptor(read)
-        link = link_of(descriptor)
-        if link is not None:
-            out.append(link['licence']); continue
+        recorded = records_of(descriptor)
+        if recorded:
+            first = recorded[0]['licence']
+            out.append(first if all(r['licence'] == first for r in recorded[1:]) else dict(NOT_ONE)); continue
         listed = ((descriptor or {}).get('acquisition') or {}).get('listed_in')
         out.append(listed.get('licence') if isinstance(listed, dict) else None)
     return out
 
 
 def credits(items):
-    """E212 s1: what a null-licence notice says first: each linked dataset's statements once (in item order), and for a
-    dataset with no SPDX id the notice its sources' licences state, once each."""
+    """E212 s1, s1b: what a null-licence notice says first: the statements of every public dataset object the items
+    record, unioned in item order (each line once), and for an object with no SPDX id the notice its sources' licences
+    state."""
     out, seen = [], set()
     for _, read in items:
-        link = link_of(_descriptor(read))
-        if link is None or link['dataset'] in seen: continue
-        seen.add(link['dataset'])
-        said = list(link.get('statements') or [])
-        if (link.get('licence') or {}).get('spdx') is None:
-            said += [s['licence']['notice'] for s in link.get('sources') or [] if isinstance((s.get('licence') or {}).get('notice'), str)]
-        out += [line for line in said if line not in out]
+        for r in records_of(_descriptor(read)):
+            if (r['dataset'], r['object_sha256']) in seen: continue
+            seen.add((r['dataset'], r['object_sha256']))
+            said = list(r.get('statements') or [])
+            if (r.get('licence') or {}).get('spdx') is None:
+                said += [s['licence']['notice'] for s in r.get('sources') or [] if isinstance((s.get('licence') or {}).get('notice'), str)]
+            out += [line for line in said if line not in out]
     return out
 
 
@@ -162,4 +182,43 @@ def notice_text(link):
         lines.append('  %s: %s' % (s['osd_record'], '; '.join(w for w in words if isinstance(w, str) and w)))
     lines += ['', 'Dataset object SHA-256: %s' % link['object_sha256'], 'This file SHA-256: %s' % link['member_sha256'], '']
     return '\n'.join(lines)
+
+
+def _licence_lines(licence):
+    return ['Licence: %s' % (licence['spdx'] or "the publisher's own terms (no SPDX identifier); see each source below"),
+            'Redistribution: %s. Attribution: %s. Shared alike: %s.' % (licence['redistribution'], licence['attribution'], 'yes' if licence['share_alike'] else 'no')]
+
+
+def notice_of(recorded):
+    """E212 s1b: the NOTICE of a download whose revision records RECORDED (`records_of`): a lone link's as E212 s1 wrote
+    it; otherwise one section per dataset, after every object's licence, credits and sources are unioned (none dropped:
+    two objects of one dataset may state different terms)."""
+    if len(recorded) == 1 and 'member_sha256' in recorded[0]: return notice_text(recorded[0])
+    datasets = []
+    for r in recorded:
+        if r['dataset'] not in datasets: datasets.append(r['dataset'])
+    lines = ['This file is from the public dataset %s.' % datasets[0] if len(datasets) == 1 else
+             'This file is from %d public datasets: %s.' % (len(datasets), ', '.join(datasets))]
+    for dataset in datasets:
+        mine = [r for r in recorded if r['dataset'] == dataset]
+        if len(datasets) > 1: lines += ['', '== %s' % dataset]
+        stated = []
+        for r in mine:
+            if r['licence'] not in stated: stated.append(r['licence'])
+        for licence in stated: lines += [''] + _licence_lines(licence)
+        said = []
+        for r in mine: said += [s for s in r.get('statements') or [] if s not in said]
+        if said: lines += ['', 'Credits:'] + ['  ' + s for s in said]
+        lines += ['', 'Sources:']
+        sources = []
+        for r in mine:
+            for s in r['sources']:
+                stated_licence = s.get('licence') or {}
+                words = [stated_licence.get('spdx') or stated_licence.get('name') or 'no licence name', stated_licence.get('url'), stated_licence.get('notice')]
+                line = '  %s: %s' % (s['osd_record'], '; '.join(w for w in words if isinstance(w, str) and w))
+                if line not in sources: sources.append(line)
+        lines += sources + ['']
+        lines += ['Dataset object SHA-256: %s' % r['object_sha256'] for r in mine]
+        lines += ['This file SHA-256: %s' % r['member_sha256'] for r in mine if 'member_sha256' in r]
+    return '\n'.join(lines + [''])
 

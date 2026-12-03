@@ -366,6 +366,49 @@ def _quantities():
     return {q['name'] for q in json.loads(importlib.resources.files('ophiolite').joinpath('contracts/vocabulary/v1/quantities.json').read_bytes())['quantities']}
 
 
+# --- E225 s0: the curves of one DLIS frame, as a deployment with the DLIS reader stores them --------------------------
+
+DLIS_LOSSES=["DLIS records beyond the frame's index and scalar channels are kept only in the exact original"]  # the gateway's (kernel.DLIS_LOSSES)
+
+
+def _dlis_descriptor(original,curve,normalized,asset_id,project):
+    """The served description of one stored DLIS curve, offline (origin source-reference, as the contract's own fixture).
+    Its facts are written out here from the curve, not taken from `invariants`: no marker, the frame's index kind."""
+    axis,values,context=curve['axis'],curve['values'],curve['context']
+    order='insufficient' if len(axis)<2 else 'increasing' if all(a<b for a,b in zip(axis,axis[1:])) else 'decreasing' if all(a>b for a,b in zip(axis,axis[1:])) else 'unordered'
+    scientific={'curve':curve['curve'],'unit':curve['unit'],'unit_status':'declared' if curve['unit'].strip() else 'unknown',
+                'axis_unit':context['depth_unit'],'axis_unit_status':'declared' if context['depth_unit'].strip() else 'unknown',
+                'depth_reference':context['depth_reference'],'sample_count':len(axis),'axis_order':order,'axis_duplicates':len(set(axis))!=len(axis),
+                'missing_count':sum(v is None for v in values),'index_kind':context['index_kind']}
+    digest=hashlib.sha256(original).hexdigest()
+    return {'schema':'ophiolite.scientific-asset/1','asset_id':asset_id,'revision':digest,'project_id':project,'authority':curve['source']['authority'],
+            'origin':'source-reference','custodian':None,'source_reference':dict(curve['source']),'profile':'dlis/1','scientific':scientific,
+            'interpretation':dict(curve['interpretation']),'interpretation_evidence':'live','recorded_interpretation':None,
+            'representations':[{'id':'artifact','kind':'original','media_type':'application/octet-stream','profile':'dlis/1','bytes':len(original),'sha256':digest,'available':True,'losses':[]},
+                               {'id':'curve:'+curve['curve'],'kind':'normalized','media_type':'application/json','profile':'ophiolite.application-curve/1',
+                                'bytes':len(normalized),'sha256':hashlib.sha256(normalized).hexdigest(),'available':True,'losses':list(DLIS_LOSSES)}],
+            'retention':{'mode':'upstream-only','policy':'upstream current bytes only','historical_reads':'not-guaranteed'},'parents':[],
+            'provenance':{'evidence':'source-declared','method':None,'code_reference':None,'environment_reference':None,'omissions':['Synthetic offline fixture, not a server publication']},
+            'supported_operations':['read','export','use-as-input'],'authorization':{'status':'not-evaluated'},
+            'osdu_kind':'osdu:wks:work-product-component--WellLog:1.5.0','osdu_kind_reason':None}
+
+
+def dlis_curve_set(original,stored,curves=None,*,asset_id='dlis-log',project='synthetic-project'):
+    """E225 s0: a verified CurveSet of CURVES (by name; all by default) of one DLIS frame, offline. ORIGINAL is the DLIS
+    file's bytes and STORED the curves a deployment with the DLIS reader stored for the frame (`ophiolite.application-curve/1`
+    dicts, the DLIS reader's identity naming the frame). Each curve gets its served description and is verified as a read
+    from a server is (`_core.verify_pair`). Nothing here reads DLIS: the SDK reads stored curves only."""
+    from . import _core
+    from .client import CurveSet
+    chosen=[c for c in stored if curves is None or c['curve'] in curves]
+    if curves is not None and [c['curve'] for c in chosen]!=list(curves):raise ValueError('Choose curves the frame stored, in their order')
+    wire_bytes=[json.dumps(c,sort_keys=True,separators=(',',':'),allow_nan=False).encode() for c in chosen]
+    wire_descriptors=[_dlis_descriptor(original,c,raw,asset_id,project) for c,raw in zip(chosen,wire_bytes)]
+    pairs=[_core.verify_pair(d,raw,original,c['curve']) for d,raw,c in zip(wire_descriptors,wire_bytes,chosen)]
+    return CurveSet([a for a,_ in pairs],[v for _,v in pairs],original,project=project,wire_descriptors=wire_descriptors,
+                    wire_curves=[json.loads(raw) for raw in wire_bytes],wire_curve_bytes=wire_bytes)
+
+
 # Synthetic wells (E31 map-application): two located by a source you may read, one without a location.
 WELLS = [{'entity_id':'well-synthetic-1','kind':'well','name':'Synthetic well 1','owner':'alice','generation':1,
           'location':{'x':5.1,'y':52.1,'crs':'OGC:CRS84','source':{'asset_id':'wells-table','revision':'r1','profile':'ophiolite/sql-table/1','row':'1'},'elevation_reference':'unknown'}},
@@ -503,12 +546,15 @@ DEMO_ANSWERS = {
         'limits': {'upload_bytes': 8388608, 'result_bytes': 33554432, 'agent_response_bytes': 65536, 'file_bytes': 8388608, 'upload_total_bytes': 134217728,
                    'retained_bytes': 536870912, 'uploads_per_project': 100, 'concurrent_uploads': 2, 'finish_jobs': 1, 'session_seconds': 604800,
                    'grid_cells': 3000000, 'max_traces': 1000000, 'max_samples': 20000, 'max_inline_bytes': 33554432, 'package_companion_bytes': 16777216,
-                   'las_rows': 1000000, 'horizon_nodes': 1000000},
+                   'las_rows': 1000000, 'horizon_nodes': 1000000,
+                   'dlis_frames': 64, 'dlis_channels': 256, 'dlis_rows': 1000000, 'dlis_seconds': 120, 'dlis_memory_mib': 2048,  # E225 s0
+                   'vds_traces': 1000000, 'vds_samples': 20000, 'vds_seconds': 600, 'vds_memory_mib': 2048},  # E227 s0
         'readers': [], 'mcp': None, 'upload_runs': {'reads': ['procedures']}}),
     ('POST', 'upload-runs/list'): (200, {'runs': []}),
     ('POST', 'upload-runs/start'): (403, _DENIED),  # exchange upload
     ('POST', 'table-imports/read'): (403, _DENIED),  # exchange import table
-    ('POST', 'catalog/inventory'): (200, {'assets': [], 'next_cursor': None, 'display': {'member_names': {}}}),  # results withdraw: a bundle asset is no project item (E173 s0b: the page's labels)
+    ('POST', 'las-uploads/upload'): (403, _DENIED),  # exchange send --of a bundle item: an upload's next version
+    ('POST', 'stages/transition'): (403, _DENIED),  # results withdraw
     ('POST', 'well-names/propose'): (404, _gateway_error(  # data wells from-run: the demo has no folder upload
         'This folder upload is not known to this deployment, or it is not yours.', 'unknown-run',
         'Start the folder upload again; this deployment does not know that upload, or it is not yours.', 'unknown-run')),
@@ -516,6 +562,21 @@ DEMO_ANSWERS = {
 # every other route the demo does not serve: the gateway's answer for an unknown operation
 UNKNOWN_OPERATION = (404, _gateway_error('Unknown operation', 'NOT_FOUND',
                                          'Check the project, operation and identifiers; list them again to find current ones.', 'not_found'))
+
+
+PROJECT_READS = ('catalog/inventory', 'applications/result-history', 'stages/get')  # answered from the bundle and the session
+
+
+def _asked(raw):
+    try: return json.loads(raw or b'{}').get('asset_id')
+    except (ValueError, AttributeError): return None
+
+
+def _item_name(served):
+    """A bundle item's name as a restore names its upload (bundle.import_plan): the entry's, its descriptor's display
+    name, else the kind of item."""
+    entry = served['entry']; display = next(iter(served['parsed'].values())).get('display')
+    return (entry.get('name') or (display.get('name') if isinstance(display, dict) else None) or 'Imported ' + entry['type'].replace('-', ' '))[:160]
 
 
 def _stamped(answer, project):
@@ -558,8 +619,10 @@ class BundleApplications(_MemoryApplications):
         if any(not isinstance(a['source_path'], str) or not a['source_path'] for a in logs):
             raise Refused('The demo needs the path every log in the bundle was read from.')
         super().__init__(project=projects.pop())
-        self.reached = []
+        import time
+        self.reached, self.started = [], time.time()
         self.index = {(a['entry']['asset_id'], a['entry']['revision']): a for a in self.served}
+        self.items = {a['entry']['asset_id']: a for a in self.served}
         self.prefix = '/api/v1/projects/' + quote(self.project, safe='') + '/scientific-assets'
         self.entities = '/api/v1/projects/' + quote(self.project, safe='') + '/entities/'
         self.wells = sorted(({'entity_id': 'well-' + hashlib.sha256(a['entry']['asset_id'].encode()).hexdigest()[:16], 'kind': 'well',
@@ -572,7 +635,9 @@ class BundleApplications(_MemoryApplications):
         served = method == 'GET' and (route == self.prefix or route.startswith(self.prefix + '/')) or method == 'POST' and route in (self.entities + 'list', self.entities + 'extent')
         base = '/api/v1/projects/' + self.project + '/'
         answer = DEMO_ANSWERS.get((method, route[len(base):])) if route.startswith(base) else None
-        if not served and answer is None:  # the session's publications (and the status a sign-in asks); nothing else
+        own = method == 'POST' and route.startswith(base) and route[len(base):] in PROJECT_READS  # the project's items (h-demo-check-sees-items)
+        if own and route.endswith('/result-history'): own = _asked(raw) in self.items  # a publication's history stays the journal's
+        if not served and answer is None and not own:  # the session's publications (and the status a sign-in asks); nothing else
             kept = route == '/api/v1/application-access/status' or route.startswith(base + 'publications/') or route == base + 'applications/result-history'
             if not kept: return _stamped(UNKNOWN_OPERATION, self.project)
             status, body = super().__call__(method, path, raw, headers)
@@ -583,9 +648,49 @@ class BundleApplications(_MemoryApplications):
             self.reached.append((method, route))  # the route a frozen refusal reaches (K9)
             return _stamped(answer, self.project)
         try:
+            if own:
+                self.reached.append((method, route))
+                return self._project(route[len(base):], json.loads(raw or b'{}'), owner)
             if method == 'POST': return self._wells(route.rsplit('/', 1)[-1], json.loads(raw or b'{}'), owner)
             return self._read(route[len(self.prefix):], query, owner)
-        except (ValueError, TypeError, AttributeError): return 400, _envelope('Invalid request', 'invalid-request')
+        except (ValueError, TypeError, AttributeError, KeyError): return 400, _envelope('Invalid request', 'invalid-request')
+
+    def _project(self, operation, request, owner):
+        """The project's items as a restored project lists them (changes.py `inventory`): each bundle item a retained
+        upload of the person's, version 1 only, and each publication of this session the person may read, at its head.
+        Inventory pages in the gateway's order and cursor form; the catalogue above keeps manifest order."""
+        if operation == 'catalog/inventory':
+            limit, cursor = request.get('limit', 100), request.get('cursor')
+            if type(limit) is not int or not 0 < limit <= 500 or cursor is not None and not isinstance(cursor, str): raise ValueError('limit or cursor')
+            after = [r for r in self._inventory(owner) if cursor is None or r['authority'] + '/' + r['asset_id'] > cursor]
+            page = after[:limit]
+            return 200, {'assets': page, 'next_cursor': page[-1]['authority'] + '/' + page[-1]['asset_id'] if len(after) > limit else None,
+                         'display': {'member_names': {by: by.capitalize() for by in sorted({r['by'] for r in page})}}}
+        ident = request['asset_id']; found = self.items.get(ident)
+        if operation == 'applications/result-history':  # an upload's one version, as history_locked answers one without revision rows
+            entry = found['entry']
+            return 200, {'asset_id': ident, 'head_revision': entry['revision'], 'count': 1, 'revisions': [{
+                'number': 1, 'revision': entry['revision'], 'parent_revision': None, 'published_at': self.started, 'by': owner, 'via': None,
+                'calculation': None, 'application_version': None, 'input': None, 'run_id': ident, 'stage': 'draft', 'made_with': None,
+                'parents': [], 'parent_visibility': 'complete'}], 'display': {'member_names': {owner: owner.capitalize()}}}
+        item = None if found else self.readable(ident, owner)  # stages/get: the draft stage of an item nobody reviewed
+        if found is None and item is None or request.get('revision') != (found['entry']['revision'] if found else item['versions'][-1]['revision']):
+            return 404, _envelope('Asset unavailable', 'not-found')
+        name, kind, author = (_item_name(found), 'uploaded', owner) if found else (item['name'], 'derived', item['owner'])
+        return 200, {'asset_id': ident, 'revision': request['revision'], 'kind': kind, 'name': name, 'author': author, 'stage': {'semantics': 'draft', 'name': 'Draft'},
+                     'generation': 0, 'changed_by': None, 'changed_at': None, 'reason': None, 'endorsements': [],
+                     'allowed_actions': ['request-review', 'withdraw'] if author == owner else [], 'history': [],
+                     'display': {'member_names': {author: author.capitalize()}}}
+
+    def _inventory(self, owner):
+        rows = [{'asset_id': a['entry']['asset_id'], 'kind': 'uploaded', 'authority': 'retained', 'revision': a['entry']['revision'], 'name': _item_name(a),
+                 'can_reuse': True, 'profile': a['entry'].get('profile'), 'by': owner, 'represents': None} for a in self.served]
+        for ident, item in getattr(self, 'publications', {}).items():
+            if self.readable(ident, owner):
+                rows.append({'asset_id': ident, 'kind': 'derived', 'authority': 'retained', 'revision': item['versions'][-1]['revision'], 'name': item['name'],
+                             'can_reuse': owner == item['owner'] or owner in self.audiences.get(ident, ([], []))[1],
+                             'profile': item['receipt']['profile'], 'by': item['versions'][0]['by'], 'represents': None})
+        return sorted(rows, key=lambda r: (r['authority'], r['asset_id']))
 
     def _read(self, rest, query, owner):
         if rest in ('', '/'):  # the catalogue, in manifest order

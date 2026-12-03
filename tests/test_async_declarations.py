@@ -65,8 +65,9 @@ COUNTERPART = {'input': 'run_input'}  # AsyncWorkFolder name -> the Client metho
 
 
 def test_the_counts_recounted_after_adhoc_async_client_find():
-    # C6, recounted from aio.py at 71000c279 (strategy §2 counted 37 and 7 before that lane merged)
-    assert (len(CLIENT_ATTACHED), len(set(CLIENT_ATTACHED)), len(WORK_ATTACHED)) == (39, 39, 7)
+    # C6, recounted from aio.py at 71000c279 (strategy §2 counted 37 and 7 before that lane merged); E221 s0 adds
+    # data_assets and data_asset_summary
+    assert (len(CLIENT_ATTACHED), len(set(CLIENT_ATTACHED)), len(WORK_ATTACHED)) == (41, 41, 7)
 
 
 def test_every_attached_coroutine_is_declared_and_nothing_else_is():

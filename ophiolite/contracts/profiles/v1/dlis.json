@@ -1,0 +1,41 @@
+{
+  "schema": "ophiolite.contract-profile/1",
+  "id": "dlis/1",
+  "kind": "source",
+  "lifecycle": "preview",
+  "display_name": "DLIS well log file",
+  "description": "A DLIS (RP66 version 1) file, kept byte for byte; one frame of it is read as well log curves, with the index, units and missing samples the file states, where the deployment installs the DLIS reader (E225 s0).",
+  "serves": [
+    "ophiolite.scientific-asset/1"
+  ],
+  "connector": {
+    "scientific_profile": "well-log-source/1",
+    "source_schema": "DLIS/RP66-V1",
+    "mapping_version": "dlis-frame/1",
+    "history": "retained-exact-read"
+  },
+  "role": "artifact",
+  "media_types": [
+    "application/octet-stream"
+  ],
+  "normalized_profile": "ophiolite.application-curve/1",
+  "normalized_profiles": [
+    "ophiolite.application-curve/1",
+    "ophiolite.curve-columns/1"
+  ],
+  "context_schema": "ophiolite.curve-context/1",
+  "representation_rules": {
+    "artifact_kind_by_origin": {
+      "source-reference": "original",
+      "retained-capture": "original",
+      "managed-derived": "derived-artifact"
+    },
+    "normalized": 1,
+    "total": 2
+  },
+  "table_target": {
+    "none": "not-a-table"
+  },
+  "osdu_kind": "osdu:wks:work-product-component--WellLog:1.5.0",
+  "osdu_kind_reason": null
+}

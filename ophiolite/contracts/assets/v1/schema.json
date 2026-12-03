@@ -3,7 +3,7 @@
   "$id": "https://ophiolite.dev/contracts/assets/v1/schema.json",
   "x-ophiolite": {
     "id": "ophiolite.scientific-asset/1",
-    "version": "1.40.0",
+    "version": "1.43.0",
     "lifecycle": "preview"
   },
   "$defs": {
@@ -106,6 +106,17 @@
             }
           ],
           "default": null
+        },
+        "converted_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConvertedBy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -178,6 +189,59 @@
       "title": "ArrayNode",
       "type": "object"
     },
+    "AssumedPathsContext": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "assumed-paths",
+          "title": "Type",
+          "type": "string"
+        },
+        "rows": {
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Rows",
+          "type": "integer"
+        },
+        "fidelity": {
+          "$ref": "#/$defs/Fidelity"
+        }
+      },
+      "required": [
+        "type",
+        "rows",
+        "fidelity"
+      ],
+      "title": "AssumedPathsContext",
+      "type": "object"
+    },
+    "AssumedPathsInterpretation": {
+      "additionalProperties": false,
+      "properties": {
+        "reader": {
+          "const": "project_gateway.assumed_paths/1",
+          "title": "Reader",
+          "type": "string"
+        },
+        "mapping": {
+          "const": "assumed-paths/1",
+          "title": "Mapping",
+          "type": "string"
+        },
+        "parsing_policy": {
+          "const": "assumed-paths/1",
+          "title": "Parsing Policy",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reader",
+        "mapping",
+        "parsing_policy"
+      ],
+      "title": "AssumedPathsInterpretation",
+      "type": "object"
+    },
     "AttributeSpec": {
       "additionalProperties": false,
       "properties": {
@@ -228,6 +292,132 @@
         "value"
       ],
       "title": "BooleanLeaf",
+      "type": "object"
+    },
+    "Compression": {
+      "additionalProperties": false,
+      "description": "1.43.0 (E227 s0): how the original stored its samples. `lossy` is true exactly for the two lossy wavelet methods;\n`tolerance` is the file's stated tolerance, or null.",
+      "properties": {
+        "method": {
+          "enum": [
+            "None",
+            "RLE",
+            "Zip",
+            "WaveletLossless",
+            "WaveletNormalizeBlockLossless",
+            "Wavelet",
+            "WaveletNormalizeBlock"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tolerance"
+        },
+        "lossy": {
+          "title": "Lossy",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "method",
+        "tolerance",
+        "lossy"
+      ],
+      "title": "Compression",
+      "type": "object"
+    },
+    "ConvertedBy": {
+      "additionalProperties": false,
+      "description": "1.43.0 (E227 s0): the deployment converted this file from `original` with an installed library (DD1). The\noriginal is kept beside the file (`kept` is its digest); `channel` is the channel read by its own name, `not_read`\nthe channels left, `stated` what the original states (CRS text, axis names and units, its input file name, the\nsurvey unit), verbatim and bounded.",
+      "properties": {
+        "reader": {
+          "const": "asset_connectors.openvds_reader/1",
+          "title": "Reader",
+          "type": "string"
+        },
+        "library": {
+          "$ref": "#/$defs/ConvertedLibrary"
+        },
+        "original": {
+          "$ref": "#/$defs/ReadOriginal"
+        },
+        "kept": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Kept",
+          "type": "string"
+        },
+        "compression": {
+          "$ref": "#/$defs/Compression"
+        },
+        "channel": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Channel",
+          "type": "string"
+        },
+        "not_read": {
+          "items": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Not Read",
+          "type": "array"
+        },
+        "stated": {
+          "additionalProperties": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "maxProperties": 32,
+          "title": "Stated",
+          "type": "object"
+        }
+      },
+      "required": [
+        "reader",
+        "library",
+        "original",
+        "kept",
+        "compression",
+        "channel",
+        "not_read",
+        "stated"
+      ],
+      "title": "ConvertedBy",
+      "type": "object"
+    },
+    "ConvertedLibrary": {
+      "additionalProperties": false,
+      "description": "1.43.0 (E227 s0): the library a deployment installed that read the original, as it reports its own version.",
+      "properties": {
+        "name": {
+          "const": "openvds",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "ConvertedLibrary",
       "type": "object"
     },
     "Decision": {
@@ -1217,6 +1407,62 @@
       "title": "Display",
       "type": "object"
     },
+    "DlisInterpretation": {
+      "additionalProperties": false,
+      "description": "E225 s0: the DLIS reader's identity (Connectors dlis_reader, dlisio in the optional `dlis` extra) for one frame\nof one logical file; additive beside the LAS reader's, whose literals are unchanged. `frame` is the name as the\nreader lists it (`<logical file>/<frame>` only when the name repeats).",
+      "properties": {
+        "reader": {
+          "const": "asset_connectors.dlis_reader/1",
+          "title": "Reader",
+          "type": "string"
+        },
+        "mapping": {
+          "const": "application-curve/1",
+          "title": "Mapping",
+          "type": "string"
+        },
+        "parsing_policy": {
+          "const": "dlis-frame/1",
+          "title": "Parsing Policy",
+          "type": "string"
+        },
+        "null_policy": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Null Policy",
+          "type": "string"
+        },
+        "dlisio_version": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Dlisio Version",
+          "type": "string"
+        },
+        "frame": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Frame",
+          "type": "string"
+        },
+        "logical_file": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Logical File",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reader",
+        "mapping",
+        "parsing_policy",
+        "null_policy",
+        "dlisio_version",
+        "frame",
+        "logical_file"
+      ],
+      "title": "DlisInterpretation",
+      "type": "object"
+    },
     "Evaluated": {
       "additionalProperties": false,
       "properties": {
@@ -1911,6 +2157,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/SourcedBy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "converted_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConvertedBy"
             },
             {
               "type": "null"
@@ -5585,10 +5842,34 @@
           "type": "integer"
         },
         "missing_value_marker": {
-          "maxLength": 512,
-          "minLength": 1,
-          "title": "Missing Value Marker",
-          "type": "string"
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missing Value Marker"
+        },
+        "index_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "depth",
+                "time"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Index Kind"
         },
         "quantity": {
           "anyOf": [
@@ -5692,8 +5973,7 @@
         "sample_count",
         "axis_order",
         "axis_duplicates",
-        "missing_count",
-        "missing_value_marker"
+        "missing_count"
       ],
       "title": "ScientificContext",
       "type": "object"
@@ -7979,6 +8259,9 @@
         },
         {
           "$ref": "#/$defs/PublishedSeismicContext"
+        },
+        {
+          "$ref": "#/$defs/AssumedPathsContext"
         }
       ],
       "title": "Scientific"
@@ -8002,6 +8285,12 @@
         },
         {
           "$ref": "#/$defs/PetrelPackageInterpretation"
+        },
+        {
+          "$ref": "#/$defs/AssumedPathsInterpretation"
+        },
+        {
+          "$ref": "#/$defs/DlisInterpretation"
         }
       ],
       "title": "Interpretation"

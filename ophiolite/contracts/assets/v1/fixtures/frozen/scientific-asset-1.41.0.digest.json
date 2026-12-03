@@ -1,0 +1,10 @@
+{
+  "id": "ophiolite.scientific-asset/1",
+  "version": "1.41.0",
+  "path": "assets/v1/schema.json",
+  "canonical": "the released document as JSON with keys sorted, separators ',' and ':', UTF-8, no trailing newline",
+  "canonical_sha256": "44baec7104cc9729aad15aa0a851b0e0963fd42837088faac5d13fc769c964f8",
+  "file_sha256": "8303522aa10269b74a94d61a5a2d21a6d76c14cc9d169911c4b9db82b24353c6",
+  "file": "the released file bytes as main served them before E225 s0 (75d90085b): the document with indent 2 and one trailing newline",
+  "frozen_by": "E225 s0: 1.42.0 minus its DlisInterpretation definition and that member of the interpretation union, and ScientificContext's index_kind with its marker required again, version set back, is these bytes"
+}

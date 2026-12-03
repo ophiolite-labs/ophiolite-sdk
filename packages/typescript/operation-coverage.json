@@ -624,6 +624,12 @@
     "response": "schema"
   },
   {
+    "operation": "POST /api/v1/projects/{project}/activity/usage-daily",
+    "function": "postProjectsProjectActivityUsageDaily",
+    "request": "schema",
+    "response": "schema"
+  },
+  {
     "operation": "POST /api/v1/projects/{project}/agents/approve",
     "function": "postProjectsProjectAgentsApprove",
     "request": "schema",
@@ -984,8 +990,20 @@
     "response": "schema"
   },
   {
+    "operation": "POST /api/v1/projects/{project}/catalog/recent",
+    "function": "postProjectsProjectCatalogRecent",
+    "request": "schema",
+    "response": "schema"
+  },
+  {
     "operation": "POST /api/v1/projects/{project}/catalog/snapshot",
     "function": "postProjectsProjectCatalogSnapshot",
+    "request": "schema",
+    "response": "schema"
+  },
+  {
+    "operation": "POST /api/v1/projects/{project}/catalog/summary",
+    "function": "postProjectsProjectCatalogSummary",
     "request": "schema",
     "response": "schema"
   },

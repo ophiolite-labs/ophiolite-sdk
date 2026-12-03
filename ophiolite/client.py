@@ -28,6 +28,7 @@ FILE_FORMATS=('parquet','geoparquet','csv')
 DOWNLOAD_MISMATCH='The download did not match the file the server holds; nothing was saved.'
 WELL_LOG_FORM='ophiolite.well-log-curve/1'  # E183 s2c: the one form `read` may ask for (the gateway's)
 FORM_CHOICE='Ask for the well log form (ophiolite.well-log-curve/1) or for no form.'  # the gateway's sentence (curve_mapping.FORM_CHOICE)
+DATA_ASSET_PAGES=1000  # E221 s0: 100,000 items at 100 a page; more means a looping cursor
 
 
 from ._core import origin
@@ -134,7 +135,8 @@ class CurveSet:
             fd=os.open(path/name,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
             with os.fdopen(fd,'wb') as stream:stream.write(raw)
         def encode(value):return (json.dumps(value,indent=2,allow_nan=False)+'\n').encode()
-        write('artifact.las',self.artifact)
+        dlis=any(d.profile=='dlis/1' for d in self.descriptors)  # E225 s0: a DLIS file is saved as what it is
+        write('artifact.dlis' if dlis else 'artifact.las',self.artifact)
         for index,(descriptor,view) in enumerate(zip(self.descriptors,self.curves)):
             suffix='' if len(self.curves)==1 else '-'+quote(view.curve,safe='')
             write('curve'+suffix+'.json',encode(self._wire_curves[index] if legacy_order and self._wire_curves is not None else view.model_dump(by_alias=True,exclude_unset=True)))
@@ -308,6 +310,20 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
             if key in value and (not isinstance(value[key],str) or not value[key]):raise Refused('Invalid exact-read selection.')
         client=cls(value.get('url'),value.get('project'),credential,http,application=application,host=host)
         if credential is None:client.credential=_environment_credential(client.url,client.project)  # first-run defect 9
+        return client
+
+    @classmethod
+    def from_address(cls,address:str,*,credential:Credential|None=None,http:httpx.Client|None=None,application:tuple[str,str]|None=None,host:tuple[str,str]|None=None) -> Client:
+        """Connect to the project at its address, as Connect in the Workspace shows it.
+
+        The address names the server and the project a configuration file names, so the same sign-in is used:
+        without `credential`, the file OPHIOLITE_CREDENTIAL names, or the sign-in `ophiolite account login` saved
+        for them, or OPHIOLITE_ACCESS_KEY.
+        """
+        from .address import parse
+        made=parse(address)  # E231 s0: refused here, before any HTTP client exists
+        client=cls(made.url,made.project,credential,http,application=application,host=host)
+        if credential is None:client.credential=_environment_credential(client.url,client.project)
         return client
 
     def sync(self,checkpoint=None) -> Sync:
@@ -1296,7 +1312,7 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
         """Export chosen slices of one exact version of a seismic volume into a new portable bundle.
 
         The bundle carries the volume's description and each slice; the original volume is named by its digest and
-        not included.
+        not included. The volume's name in the bundle is its current catalogue label.
 
         Parameters
         ----------
@@ -1322,13 +1338,19 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
         # E16: bundle 2.3
         from .bundle import write_bundle
         chosen=self._slice_choice(slices)
+        names=self._catalogue_names()  # h-f3-sample-names: the volume's current catalogue label, one traversal
         volume=self.read_data(asset,revision)
         read=[self.read_slice(asset,revision,axis,label,volume=volume) for axis,label in chosen]
         state={}
         volume.source_record,volume.sender=self._provenance_parts(asset,revision,state)  # E122 s5b; E182 s2b
         _warn_source_records_omitted(state.get('omitted'))
         return write_bundle(destination,[({'asset_id':asset,'revision':revision,'curves':[],'slices':[{'axis':a,'label':l} for a,l in chosen]},(volume,read))],
-                            source_records_omitted=state.get('omitted'))
+                            source_records_omitted=state.get('omitted'),names=names)
+
+    def _catalogue_names(self):
+        """h-f3-sample-names: {asset id: name} of one traversal of the catalogue, every page; an error on any page is
+        raised (nothing is written). The labels are the current ones; they fill only a name the bundle would leave empty."""
+        return {item['asset_id']:item['name'] for item in self.assets() if isinstance(item,dict) and isinstance(item.get('asset_id'),str)}
 
     @staticmethod
     def _slice_choice(slices):
@@ -1359,7 +1381,7 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
 
         Every item is read through the ordinary exact read, so the server's current permissions apply to each one;
         one refusal fails the whole export and nothing is written. The bundle becomes visible only after it checks as
-        a reader would.
+        a reader would. An item without a name of its own is named in the bundle by its current catalogue label.
 
         Parameters
         ----------
@@ -1395,6 +1417,7 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
             makers=export_citation.creators(export_citation.stories(self,selections),organisation)
         items=[];state={}  # E122 s5b: this export's own record state, never the client's
         copies=None  # E162 s2a: the kept copies, listed only once an exact read refuses
+        volumes=0  # E211 s3: the volume originals' stated bytes so far, bounded before each fetch
         for asset,revision,curves in selections:
             if not curves:  # E11: well tops, trajectories and grids have no curves (bundle 2)
                 try:read=self.read_data(asset,revision)
@@ -1403,7 +1426,7 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
                         from .well_sources import KeptCopies
                         copies=KeptCopies(self)
                     items.append(({'asset_id':asset,'revision':revision,'curves':[]},self._kept_well_table(asset,revision,copies,error)));continue
-                if read.type=='seismic-volume':raise Refused('A seismic volume is exported as chosen slices (export_slices); the complete volume is not exported.')
+                if read.type=='seismic-volume':read,volumes=self._volume_original(asset,revision,read,volumes)  # E211 s3 (D1)
                 if read._wire_descriptor.get('package') is not None:read.package_rows=self._package_rows(asset,revision,read._wire_descriptor)  # E23c (C4)
                 read.provenance=self._kept_original(asset,revision,read._wire_descriptor)  # E107a C6b
                 read.source_record,read.sender=self._provenance_parts(asset,revision,state)  # E122 s5b; E182 s2b
@@ -1412,6 +1435,7 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
             read.provenance=self._kept_original(asset,revision,read._wire_descriptors[0])  # E107a C6b
             read.source_record,read.sender=self._provenance_parts(asset,revision,state)  # E122 s5b; E182 s2b
             items.append(({'asset_id':asset,'revision':revision,'curves':list(curves)},read))
+        names=self._catalogue_names()  # h-f3-sample-names: current catalogue labels, one traversal after the reads (the CLI 0.3 request order)
         _warn_source_records_omitted(state.get('omitted'))
         found,omitted=self._bundle_groups(items) if groups else (None,None)
         graph,left_out=self._bundle_graph(items) if entities else (None,'not requested')
@@ -1423,7 +1447,7 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
             licence,notice=export_citation.licence_of(items)
             cited=export_citation.check(export_citation.complete(words,creators=makers,publisher=organisation,licence=licence,notice=notice))
         return write_bundle(destination,items,groups=found,groups_omitted=omitted,graph=graph,entities_omitted=left_out,
-                            source_records_omitted=state.get('omitted'),citation=cited)
+                            source_records_omitted=state.get('omitted'),citation=cited,names=names)
 
     def _kept_well_table(self,asset,revision,copies,error):
         """E162 s2a (bundle 2.17): the wells table a wells import kept (sql-wells/1), which the exact read does not serve:
@@ -1438,7 +1462,25 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
         payload,row=got
         source=row.get('source') if isinstance(row,dict) else None
         if not isinstance(source,dict) or (source.get('reference') or {}).get('profile')!=WELL_TABLE_PROFILE:raise error
-        return WellTable(payload,source,row.get('name'))
+        table=WellTable(payload,source,row.get('name'))
+        credited=copies.credited.get((asset,revision))  # E212 s1b: the package download's record of this exact revision
+        if credited is not None:table.kept_public_sources=credited
+        return table
+
+    def _volume_original(self,asset,revision,read,so_far):
+        """E211 s3 (D1, M4, R2-13): a seismic volume with its SEG-Y original, for a bundle (2.21). The size the descriptor
+        states is bounded before any byte is asked for (the bundle's file bound, and the total with the volumes before it);
+        the answer is bounded by that size, and its length and digest are checked against the descriptor. read_data stays
+        lazy: only an export fetches the original. Returns the verified read and the new total."""
+        from .bundle import MAX_FILE_BYTES,MAX_TOTAL_BYTES
+        raw=_core.rules.artifact(read._wire_descriptor)
+        if raw['bytes']>MAX_FILE_BYTES:raise Refused(VOLUME_TOO_LARGE%MAX_FILE_BYTES)
+        if so_far+raw['bytes']>MAX_TOTAL_BYTES:raise Refused('The selection exceeds the supported bundle size.')
+        path=self.prefix+'/'+quote(asset,safe='')+'/revisions/'+quote(revision,safe='')
+        artifact=self._get(path+'/representations/'+quote(raw['id'],safe=''),raw['bytes'])
+        verified=_core.typed_result(read._wire_descriptor,read._wire_data_bytes,artifact)
+        verified._client=self
+        return verified,so_far+raw['bytes']
 
     def _kept_original(self,asset,revision,descriptor):
         """E107a C6b (B1): the original a file read on a computer was read from, when it was kept: the revision manifest
@@ -1866,6 +1908,50 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
             else:whole['rows']+=page['rows']
         whole['next']=None
         return whole
+
+    def data_asset_pages(self,*,limit:int|None=None) -> Iterator[dict[str, Any]]:
+        """The data assets you may read, newest change first, page by page.
+
+        Each page is an ophiolite.data-assets/1 document, checked, first page first.
+        """
+        # E221 s0
+        from . import publish as planning
+        from .models.generated import DataAssets
+        cursor,seen=None,set()
+        for _ in range(DATA_ASSET_PAGES):
+            raw=self._post('catalog','recent',{**({'limit':limit} if limit else {}),**({'cursor':cursor} if cursor else {})},retry=True)
+            page=planning.parse(DataAssets,raw)
+            if page.project!=self.project:raise VerificationFailed('The data assets page names another project.')
+            yield raw;cursor=page.next
+            if cursor is None:return
+            if cursor in seen:raise VerificationFailed('Invalid or repeated data assets cursor.')
+            seen.add(cursor)
+        raise VerificationFailed('The data assets read did not end.')
+
+    def data_assets(self) -> dict[str, Any]:
+        """The data assets you may read, newest change first, read whole: the first page's document with every row.
+
+        Plain words (name, who changed it last and when) are the CLI's `ophiolite data catalog recent`.
+        """
+        # E221 s0
+        whole=None
+        for page in self.data_asset_pages(limit=100):
+            if whole is None:whole=dict(page,rows=list(page['rows']),display={'member_names':dict(page['display']['member_names'])})
+            else:whole['rows']+=page['rows'];whole['display']['member_names'].update(page['display']['member_names'])
+        whole['next']=None
+        return whole
+
+    def data_asset_summary(self) -> dict[str, Any]:
+        """The data assets you may read, counted by profile with the newest change of each, and your wells and wellbores.
+
+        The document is ophiolite.data-assets/1's summary, checked.
+        """
+        # E221 s0
+        from . import publish as planning
+        from .models.generated import DataAssetSummary
+        raw=self._post('catalog','summary',{},retry=True)
+        if planning.parse(DataAssetSummary,raw).project!=self.project:raise VerificationFailed('The data asset summary names another project.')
+        return raw
 
     def receipt_pages(self,item:str,revision:str,*,limit:int|None=None) -> Iterator[dict[str, Any]]:
         """What the send that made a version and each get of it kept, changed and did not carry, page by page.
@@ -2496,18 +2582,19 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
         if not described:return saved
         notice=saved.with_name(saved.name+'.NOTICE.txt')
         try:
-            link=self._public_dataset(base,saved)
-            if link is not None:
-                from .export_citation import notice_text
-                try:save_text(notice,notice_text(link))
+            recorded=self._public_dataset(base,saved)
+            if recorded:
+                from .export_citation import notice_of
+                try:save_text(notice,notice_of(recorded))
                 except OSError as error:raise Refused(NOTICE_UNWRITTEN%(notice,error)) from None
         except BaseException:
             saved.unlink(missing_ok=True);raise
         return saved
 
     def _public_dataset(self,base,saved):
-        """E212 s1: the `public_dataset` the exact revision's describe answers, or None. A LAS file is described by one of
-        its curves (read from the saved file's header), as the deployment describes no LAS file without one."""
+        """E212 s1: the `public_dataset` the exact revision's describe answers; E212 s1b: with every `public-dataset` record
+        of its `public_sources` (export_citation.records_of), [] without one. A LAS file is described by one of its curves
+        (read from the saved file's header), as the deployment describes no LAS file without one."""
         try:described=self._json(base+'?'+PROFILES[1:],256*1024)
         except Incompatible as refused:
             from .checks import las_curves
@@ -2518,8 +2605,8 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
                 if UNSERVED_PROFILE in (refused.server_message or refused.message or ''):return None
                 raise
             described=self._json(base+'?curve='+quote(curves[0][0],safe='')+PROFILES,256*1024)
-        from .export_citation import link_of
-        return link_of(described)
+        from .export_citation import records_of
+        return records_of(described)
 
     def publish_derived(self,written,*,name,from_,method,command_id,of_entity=None,new_version_of=None,expected_parent=None,procedure=None,source=None,
                         holder=None,application=None,receipt=None,made_for=None,figures=None) -> PresentedReceipt:
@@ -2748,6 +2835,7 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
     def _import_step(self,step,*,audience,attribution,rights_confirmed):
         """E18: one ready step of an import plan uploaded; its result row (E162 s2a: extracted from import_bundle unchanged,
         so ophiolite.restore uploads the same way). Raises what the upload raises."""
+        if step['profile']=='dlis/1':return self._import_dlis(step,audience=audience,attribution=attribution,rights_confirmed=rights_confirmed)
         kept=None
         if step.get('provenance') is not None:  # E107a C6b (B2): stage the kept original under the step's own command, then upload with it
             kept=self._stage_kept(step['command_id'],step['provenance'])
@@ -2756,6 +2844,25 @@ class Client(Navigation, EntityClient, LocationClient, SourceClient, CheckClient
                               rights_confirmed=rights_confirmed,declared=step['declared'] or None,filename=step['filename'],well_log=step['well_log'],
                               command_id=step['command_id'],origin=step['origin'],provenance=kept)
         return {**_public(step),'state':'imported','destination':{'asset_id':done.asset_id,'revision':done.revision}}
+
+    def _import_dlis(self,step,*,audience,attribution,rights_confirmed):
+        """E225 s0: a DLIS file is read only in a folder upload, where its frame is chosen (the deployment refuses it as
+        a single upload). The original goes up alone in a private folder named by the step's command, so a repeat
+        continues the same upload, declaring the frame its curves were read from; what the frame does not state (a depth
+        reference, a datum) is asked as for any upload, never filled in. The row is the upload's outcome for the file."""
+        import shutil,tempfile
+        base=Path(tempfile.mkdtemp(prefix='ophiolite-import-'))
+        try:
+            folder=base/('bundle-import-'+step['command_id'][:16]);folder.mkdir(mode=0o700)
+            fd=os.open(folder/step['filename'],os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+            with os.fdopen(fd,'wb') as stream:stream.write(step['original'])
+            report=self.upload_runs.upload(str(folder),attribution=attribution,audience=list(audience),rights_confirmed=rights_confirmed,
+                                           declare={'dlis/1':dict(step['declared'])})
+        finally:shutil.rmtree(base,ignore_errors=True)
+        [item]=report.items
+        if item['state'] in ('added','already-here'):
+            return {**_public(step),'state':'imported','destination':{'asset_id':item['asset_id'],'revision':item['revision']}}
+        return {**_public(step),'state':item['state'],'reason':(item.get('sentence') or '')[:300]}
 
     def _stage_kept(self,command_id,raw):
         """E107a C6b: las-uploads/provenance-stage. The upload's `provenance` reference, or None when the item was imported
@@ -2869,6 +2976,8 @@ def save_verified(destination,fill,*,mismatch=DOWNLOAD_MISMATCH):
 
 NOTICE_UNWRITTEN='The licence notice %s could not be written (%s), so the downloaded original was not saved.'  # E212 s1
 UNSERVED_PROFILE='serves registered profiles only'  # E212 s1: the gateway's refusal of a profile its scientific routes do not serve
+VOLUME_TOO_LARGE=('This seismic volume is larger than a bundle file may be (%d bytes); nothing was downloaded. '
+                  'Choose slices (export_slices) or a smaller window of the volume.')  # E211 s3 (M4)
 
 
 def save_text(destination,text):

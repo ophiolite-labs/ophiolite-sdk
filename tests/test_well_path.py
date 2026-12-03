@@ -1,18 +1,19 @@
-"""E125 s3a: a well path given as positions read offline as WellPath, verified exactly, and refused by a bundle before
-anything is written. The expected values are the literals of the strategy's §6 (the contract fixture
-`contracts/assets/v1/fixtures/well-path.original`): TVDSS rises and falls, so its range is not [first, last]."""
+"""E125 s3a: a well path given as positions read offline as WellPath and verified exactly; E211 s3 C2: written in bundle
+2.21 with its original and its five declarations (E125 s3a refused it, SENTENCE). The expected values are the literals
+of the strategy's §6 (the contract fixture `contracts/assets/v1/fixtures/well-path.original`): TVDSS rises and falls, so
+its range is not [first, last]."""
 import copy
 import hashlib
+import importlib.util
 import json
-import tempfile
 from importlib.resources import files
+from pathlib import Path
 
 import pytest
 
 from ophiolite import _core, bundle
-from ophiolite.errors import Refused, VerificationFailed
+from ophiolite.errors import VerificationFailed
 from ophiolite.typed import CLASSES, TYPES, Trajectory, WellPath
-from test_bundle import Read
 
 FIXTURES = files('ophiolite').joinpath('contracts/assets/v1/fixtures')
 STATIONS = [{'md': 0.0, 'x': 1000.0, 'y': 2000.0, 'tvdss': 50.0}, {'md': 150.0, 'x': 1000.0, 'y': 2000.0, 'tvdss': -12.5},
@@ -83,14 +84,35 @@ def test_feet_are_read_as_feet():  # R3-5: the same numbers, declared in ft, are
     assert path.stations == STATIONS and (path.context['xy_unit'], path.context['depth_unit'], path.context['tvdss_range']) == ('ft', 'ft', [-12.5, 610.75])
 
 
-@pytest.mark.parametrize('with_logs', [False, True])
-def test_a_bundle_refuses_a_well_path_before_anything_is_written(tmp_path, monkeypatch, with_logs):
-    path = _core.typed_result(*load())
-    calls = []
-    monkeypatch.setattr(tempfile, 'mkdtemp', lambda *a, **k: calls.append(a) or pytest.fail('staging created'))
-    log = Read(); d = log._wire_descriptors[0]
-    items = [({'asset_id': 'path', 'revision': 'f' * 64}, path)]
-    if with_logs: items = [({'asset_id': d['asset_id'], 'revision': d['revision'], 'curves': ['GR']}, Read()), *items, ({'asset_id': d['asset_id'], 'revision': d['revision'], 'curves': ['GR']}, Read())]
-    destination = tmp_path / 'absent' / 'bundle'
-    with pytest.raises(Refused) as refused: bundle.write_bundle(destination, items)
-    assert str(refused.value) == SENTENCE and calls == [] and not destination.parent.exists()
+def path_bundle(tmp_path, name='b'):
+    path = _core.typed_result(*load()); d = path._wire_descriptor
+    return bundle.write_bundle(tmp_path / name, [({'asset_id': d['asset_id'], 'revision': d['revision']}, path)])
+
+
+def test_a_well_path_travels_in_bundle_2_21_with_its_original_and_declarations(tmp_path):
+    # E211 s3 C2: what E125 s3a refused (SENTENCE) is now written; the stations, the original and the five declarations
+    _, _, original = load()
+    opened = path_bundle(tmp_path)
+    asset = opened.assets[0]
+    assert opened.manifest['bundle_version'] == '2.21.0' and asset.type == 'well-path' and asset.original == original
+    assert [f['path'] for f in asset.entry['files'] if f['role'] == 'original'] == ['assets/0/original.csv']
+    assert asset.data.stations == STATIONS and {k: asset.data.context[k] for k in DECLARED} == DECLARED
+    assert [(s['state'], s['profile'], s['declared']) for s in bundle.import_plan(opened, {})] == [('ready', 'well-path-positions-csv/1', DECLARED)]
+    assert SENTENCE not in (Path(bundle.__file__).read_text())
+
+
+def test_a_well_path_in_a_bundle_naming_2_20_is_refused(tmp_path):  # R2-9
+    opened = path_bundle(tmp_path)
+    manifest = json.loads((opened.path / 'manifest.json').read_text()); manifest['bundle_version'] = '2.20.0'
+    (opened.path / 'manifest.json').write_text(json.dumps(manifest))
+    with pytest.raises(VerificationFailed) as refused: bundle.open_bundle(opened.path)
+    assert str(refused.value) == 'A seismic volume or a well path needs bundle version 2.21 or later.'
+
+
+def test_a_reader_before_2_21_finds_the_well_path_an_unknown_type(tmp_path):  # R2-10: a path-only bundle
+    opened = path_bundle(tmp_path)
+    spec = importlib.util.spec_from_file_location('ophiolite._frozen_bundle_path_211', Path(__file__).parent / 'frozen' / 'bundle_2_11.py')
+    old = importlib.util.module_from_spec(spec); spec.loader.exec_module(old)
+    assert [a['type'] for a in opened.manifest['assets']] == ['well-path']
+    with pytest.raises(VerificationFailed) as refused: old.open_bundle(opened.path)
+    assert str(refused.value) == 'An asset has an unknown type.'

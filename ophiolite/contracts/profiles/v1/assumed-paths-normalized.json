@@ -1,0 +1,21 @@
+{
+  "schema": "ophiolite.contract-profile/1",
+  "id": "ophiolite.assumed-paths/1",
+  "kind": "normalized",
+  "lifecycle": "preview",
+  "display_name": "Assumed vertical paths",
+  "description": "The assumed vertical paths of one wells import by row of its retained copy, each from 0 to the row's total depth with its unit, depth type and reference as given, marked assumed at the top and on every row with its basis; never a survey.",
+  "payload_schema": "ophiolite.assumed-paths/1",
+  "role": "normalized",
+  "media_types": [
+    "application/json"
+  ],
+  "interpretation": {
+    "reader": "project_gateway.assumed_paths/1",
+    "parsing_policy": "assumed-paths/1",
+    "mapping": "assumed-paths/1"
+  },
+  "table_target": {
+    "none": "not-a-table"
+  }
+}

@@ -7,7 +7,8 @@ The steps, each repeatable to the same end:
 
 0. Refuse before any write: rights not confirmed, a bundle that fails its check, a manifest whose SHA-256 is not
    `expected_manifest_sha256`, or anything outside the bounded shape (wells only, of-entity edges only, no packages,
-   logs, tops, trajectories, regular grids and one wells table, every tops file and survey bound to a log).
+   logs, tops, trajectories, regular grids, point sets, seismic volumes, well paths (E211 s3) and one wells table,
+   every tops file and survey bound to a log).
 1. Wells: the table's kept rows written again as a CSV (its columns in order) and imported through the production
    table import with the kept mapping and declarations and the wells' identity authority. A repeat finds them all here.
 2. Logs and horizons, then 3. tops and surveys bound to the restored logs, each through import_bundle's own upload
@@ -26,10 +27,12 @@ from pathlib import Path
 from .bundle import WELL_TABLE, Bundle, import_plan, open_bundle
 from .errors import Refused, RestoreIncomplete, ValidationFailed
 
-TYPES = ('well-log', 'well-tops', 'trajectory', 'regular-grid-surface', WELL_TABLE)
+TYPES = ('well-log', 'well-tops', 'trajectory', 'regular-grid-surface', WELL_TABLE,
+         'point-set', 'seismic-volume', 'well-path')  # E211 s3 C3: with the context their import declares (bundle.DECLARABLE)
 BOUND = ('well-tops', 'trajectory')  # restored after the logs they are bound to
 RESTORED = 'Restored from the portable bundle.'  # each restored item's well association, as a well page shows it
-NOT_BOUNDED = 'This bundle holds more than a restoration takes (wells, their logs, tops and surveys, regular grids and one wells table): '
+NOT_BOUNDED = ('This bundle holds more than a restoration takes (wells, their logs, tops, surveys and well paths, regular grids, '
+               'point sets, seismic volumes and one wells table): ')
 DECLARED = ('crs', 'depth_kind', 'depth_reference', 'depth_unit')  # the wells import's declarations the kept mapping records
 NOT_IMPORTED = 'The wells import did not give the well %s; nothing after the wells was written.'
 
@@ -92,7 +95,9 @@ def restore_wells(client, opened, asset, digest, audience):
     table = asset.data
     mapping = table.mapping
     with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / ('%s.csv' % (asset.entry.get('name') or 'wells').replace('/', '-')[:80])
+        stem = (asset.entry.get('name') or 'wells').replace('/', '-')
+        if stem.lower().endswith('.csv'): stem = stem[:-4] or 'wells'  # E211 s3b: a table kept as wells.csv restores as wells.csv, not wells.csv.csv
+        path = Path(folder) / ('%s.csv' % stem[:80])
         path.write_bytes(table_csv(table))
         done = client.imports.from_table(path, 'wells', dict(mapping['fields']), declarations={k: mapping[k] for k in DECLARED if k in mapping},
                                          authority=next(iter(authorities)), audience=list(audience),

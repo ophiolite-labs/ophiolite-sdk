@@ -88,6 +88,11 @@ The SDK's `stays` sentence says `stay=False`; on the command line it says `--lat
 replaces is the one you hold, so a newer version added by someone else is never overwritten. Running the same send again
 after an interrupted one never publishes twice.
 
+`check`, `get`, `exchange made-for` and `send` take `--address`, the project's address as Connect in the Workspace shows
+it (`https://<server>/org/<organization>/projects/<project>`), instead of `--configuration`; giving both exits 2. The
+address names the same server and project a configuration file does, so the commands use the same saved sign-in. An
+address that cannot be read is refused (exit 1) before anything is sent.
+
 | Outcome | Exit | Sentence (start) |
 |---|---|---|
 | `nothing-new`, `updates`, `access-changed` | 0 | "Nothing is newer than what you hold." / "1 newer: …" / "You can no longer see …" |
@@ -206,6 +211,10 @@ says so on standard error (and as `normalised` in `--json`), because another app
 authentication setting — still needs the corrected value. A key that is empty, has a space or line break inside it,
 or contains a control character is refused (exit 1); an explicitly empty `OPHIOLITE_ACCESS_KEY` is refused, not
 ignored. A credential is never refused for its prefix. Saved credentials are read as they were saved.
+
+`ophiolite account login --address ADDRESS --write` signs in in the browser for the project at that address. The sign-in
+is saved once for that server and project: a later `login --configuration` for the same project finds and replaces the
+same saved sign-in, and `--address` and `--configuration` cannot be given together. The address is not saved.
 
 ## `doctor --online`
 

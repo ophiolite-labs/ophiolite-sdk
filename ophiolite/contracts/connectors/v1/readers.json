@@ -2701,6 +2701,194 @@
     ]
    },
    "landing": "retained"
+  },
+  {
+   "profile": "dlis/1",
+   "label": "Well log (DLIS)",
+   "extensions": [
+    ".dlis"
+   ],
+   "detect": "dlis_label",
+   "limits": {
+    "names": [
+     "upload_bytes",
+     "dlis_frames",
+     "dlis_channels",
+     "dlis_rows",
+     "dlis_seconds",
+     "dlis_memory_mib"
+    ],
+    "template": "DLIS (RP66 version 1), read where the deployment installs the DLIS reader · up to {upload_bytes} in one request / {dlis_frames} frames / {dlis_channels} channels and {dlis_rows} rows in a frame · read within {dlis_seconds} seconds and {dlis_memory_mib} MiB. One frame lands as a well log, its index, units and missing samples as the file states them; channels of several values per sample are listed as not read."
+   },
+   "declared": [
+    {
+     "key": "frame",
+     "label": "Frame",
+     "kind": "text",
+     "hint": "One of the frames the file lists"
+    },
+    {
+     "key": "depth_reference",
+     "label": "Depth reference",
+     "kind": "text",
+     "hint": "Where depths are measured from, for example KB, DF or RT"
+    },
+    {
+     "key": "datum",
+     "label": "Datum",
+     "kind": "text",
+     "hint": "The permanent datum, for example MSL"
+    }
+   ],
+   "companions": [],
+   "recipe": false,
+   "osdu": {
+    "kind": "work-product-component--WellLog",
+    "revision": "ff89d87caa43d05d1341dcaa6d258e1186ec8aa6"
+   },
+   "route": {
+    "document": "dlis-upload",
+    "direction": "read"
+   },
+   "fixture": {
+    "class": "real",
+    "path": "tests/fixtures/nlog/tjm02_29mar72.dlis",
+    "sha256": "f2a40119c10d13431cba1c64428a6c45c85947ca4838b911dc1b6b67b3363a0f",
+    "bytes": 23912,
+    "rights": "docs/release/rights/nlog-well-files-2026-10-08.json"
+   },
+   "report": "{rows:,} rows, {curves:,} curves, {missing:,} missing samples",
+   "type": "well-log",
+   "mapping": null,
+   "states": {
+    "function": "dlis",
+    "items": [
+     {
+      "key": "frame",
+      "label": "Frame",
+      "from": "whole"
+     },
+     {
+      "key": "well",
+      "label": "Well",
+      "from": "whole"
+     },
+     {
+      "key": "field",
+      "label": "Field",
+      "from": "whole"
+     },
+     {
+      "key": "index",
+      "label": "Index",
+      "from": "whole"
+     },
+     {
+      "key": "depth_reference",
+      "label": "Depth reference",
+      "from": "whole"
+     },
+     {
+      "key": "datum",
+      "label": "Datum",
+      "from": "whole"
+     }
+    ]
+   },
+   "landing": "retained"
+  },
+  {
+   "profile": "vds/1",
+   "label": "Seismic volume (OpenVDS)",
+   "extensions": [
+    ".vds"
+   ],
+   "detect": "vds_file",
+   "limits": {
+    "names": [
+     "upload_bytes",
+     "vds_traces",
+     "vds_samples",
+     "vds_seconds",
+     "vds_memory_mib"
+    ],
+    "template": "OpenVDS 3D volume (inline, crossline and sample axes, one 32-bit float amplitude channel on a full grid), converted to SEG-Y where the deployment installs the OpenVDS reader · up to 32 MiB as a VDS file and {upload_bytes} once converted / {vds_traces} traces of up to {vds_samples} samples · converted within {vds_seconds} seconds and {vds_memory_mib} MiB. It lands as a SEG-Y seismic volume; the VDS file is kept byte for byte."
+   },
+   "declared": [
+    {
+     "key": "z_domain",
+     "label": "Samples are",
+     "kind": "choice",
+     "choices": {
+      "time": "Time",
+      "depth": "Depth",
+      "unknown": "Not stated"
+     }
+    },
+    {
+     "key": "crs",
+     "label": "Coordinate system",
+     "kind": "crs",
+     "hint": "EPSG code such as EPSG:23031"
+    },
+    {
+     "key": "datum",
+     "label": "Datum",
+     "kind": "text",
+     "hint": "For example mean sea level"
+    }
+   ],
+   "companions": [],
+   "recipe": false,
+   "osdu": {
+    "kind": "work-product-component--SeismicTraceData",
+    "revision": "ff89d87caa43d05d1341dcaa6d258e1186ec8aa6"
+   },
+   "route": {
+    "document": "vds-upload",
+    "direction": "read"
+   },
+   "fixture": {
+    "class": "synthetic",
+    "path": "tests/fixtures/vds/e16.vds",
+    "sha256": "bd6886cdd082d080ac06644ddaea1a4f480fc713ddc2d1879024f997e6292dc7",
+    "bytes": 288352,
+    "exception": "D136-2"
+   },
+   "report": "{traces:,} traces, {samples:,} samples per trace",
+   "type": "seismic-volume",
+   "mapping": "seismic-volume/1",
+   "states": {
+    "function": "vds",
+    "items": [
+     {
+      "key": "z_domain",
+      "label": "Samples are",
+      "from": "whole"
+     },
+     {
+      "key": "sample_interval",
+      "label": "Sample interval",
+      "from": "whole"
+     },
+     {
+      "key": "samples_per_trace",
+      "label": "Samples per trace",
+      "from": "whole"
+     },
+     {
+      "key": "traces",
+      "label": "Traces",
+      "from": "whole"
+     },
+     {
+      "key": "compression",
+      "label": "Stored with",
+      "from": "whole"
+     }
+    ]
+   },
+   "landing": "retained"
   }
  ]
 }

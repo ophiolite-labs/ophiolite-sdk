@@ -1,0 +1,112 @@
+{
+  "schema": "ophiolite.portable-bundle/2",
+  "bundle_version": "2.21.0",
+  "created_at": "2026-12-01T00:50:27+00:00",
+  "exporter": {
+    "name": "ophiolite-sdk",
+    "version": "2026.11.33"
+  },
+  "scope": "selection",
+  "selection": [
+    {
+      "asset_id": "synthetic-seismic",
+      "revision": "b42095c0c9aab74a659cfd8e70375a80994b2d24dd7c3b5ed6f10def06bb468e",
+      "curves": []
+    },
+    {
+      "asset_id": "synthetic-well-path",
+      "revision": "6eb011569f7c4dc996b5d60ea96f724d60e575a3238b237f420c35a64c29af6b",
+      "curves": []
+    }
+  ],
+  "assets": [
+    {
+      "asset_id": "synthetic-seismic",
+      "revision": "b42095c0c9aab74a659cfd8e70375a80994b2d24dd7c3b5ed6f10def06bb468e",
+      "origin": "retained-capture",
+      "profile": "segy/1",
+      "type": "seismic-volume",
+      "name": null,
+      "files": [
+        {
+          "path": "assets/0/original.sgy",
+          "role": "original",
+          "sha256": "b42095c0c9aab74a659cfd8e70375a80994b2d24dd7c3b5ed6f10def06bb468e",
+          "bytes": 5136
+        },
+        {
+          "path": "assets/0/descriptor.json",
+          "role": "descriptor",
+          "sha256": "9fc650fa57924691ce148cf81b84762b102eba37d4109f8cbe35013e7d87d5ad",
+          "bytes": 4398
+        },
+        {
+          "path": "assets/0/data.json",
+          "role": "normalized",
+          "sha256": "0a3b8ac57559f0b286a52a753aab35dd621deea55a9536f761d7fbb30d1158f7",
+          "bytes": 4271
+        }
+      ],
+      "history": null,
+      "parents": [],
+      "parent_visibility": "complete",
+      "relationships": {
+        "well_log": null
+      },
+      "omissions": [
+        "Synthetic offline fixture, not a server publication"
+      ],
+      "losses": [
+        "Slices convert samples to float64 exactly; nothing is resampled"
+      ]
+    },
+    {
+      "asset_id": "synthetic-well-path",
+      "revision": "6eb011569f7c4dc996b5d60ea96f724d60e575a3238b237f420c35a64c29af6b",
+      "origin": "retained-capture",
+      "profile": "well-path-positions-csv/1",
+      "type": "well-path",
+      "name": null,
+      "files": [
+        {
+          "path": "assets/1/original.csv",
+          "role": "original",
+          "sha256": "6eb011569f7c4dc996b5d60ea96f724d60e575a3238b237f420c35a64c29af6b",
+          "bytes": 140
+        },
+        {
+          "path": "assets/1/descriptor.json",
+          "role": "descriptor",
+          "sha256": "892f08ad6ef263e04a3f991c77f0eb0d9576016a56c87ec386cc7da3d6b7e50c",
+          "bytes": 3000
+        },
+        {
+          "path": "assets/1/data.json",
+          "role": "normalized",
+          "sha256": "05dbfe722974a95588b658b0f8f03f127d0225730b20595eaa54a92a3d964ed4",
+          "bytes": 1811
+        }
+      ],
+      "history": null,
+      "parents": [],
+      "parent_visibility": "complete",
+      "relationships": {
+        "well_log": null
+      },
+      "omissions": [
+        "Synthetic offline fixture, not a server publication"
+      ],
+      "losses": [
+        "Text formatting (whitespace, quoting, line endings, number spelling) is kept only in the exact original"
+      ]
+    }
+  ],
+  "groups": null,
+  "recommendations": null,
+  "limits": {
+    "max_assets": 128,
+    "max_file_bytes": 33554432,
+    "max_total_bytes": 536870912
+  },
+  "notice": "Checksums show the integrity of this copy, not authorship or scientific correctness. Exported copies cannot be recalled; holding one grants no new upstream, sharing or AI-training rights."
+}

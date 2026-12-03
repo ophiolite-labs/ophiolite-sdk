@@ -136,6 +136,13 @@ odbind gave, and unless the decisions agree with the survey. It also writes `out
 from its corners, one point per well head, WGS84): the record's outline, which the report names on its own; it is not
 one of the derived files and is not added to the project.
 
+A survey whose coordinate system Ophiolite declares but does not convert to longitude and latitude has no outline:
+nothing is placed by an operation nobody stated. The export then writes no `outline.geojson`, and its report is
+`ophiolite.starter-export/2` with `"outline": null` and `"outline_absent"` giving the reason (`not-converted`), the
+system and the sentence "<system name> is kept as stated but is not converted to longitude and latitude, so no outline
+from the data is drawn." `ophiolite starter build` reads both report versions. A system outside the catalogue still
+refuses, as does a survey that states no system.
+
 Each run writes a new `export/exports/<UTC stamp>-<n>/` (`files/` and, last, `derived.json`) and then moves
 `export/derived.json`, a pointer `{"export": "exports/<name>"}`, to it. A finished folder is never changed. A run
 that stops or is refused leaves the previous pointer and folders as they were; its own unfinished folder is removed by

@@ -36,6 +36,9 @@ Written once on 2 November 2026 (lane e148s2, base `edf29d0aecd5`; the SDK code 
 | 1.19 | `ophiolite/bundle.py` (no frozen 1.19 module) | the LAS curve with one stated parent in its entry (`synthetic-design` at `r-design-1`, `complete`), served on its descriptor with a revision manifest disclosing the made-for entry; written on 24 November 2026 (lane e192s1, commit E192 s1 C5) | `test_bundle.Read` through `test_bundle_stated.stated` |
 | 2.19 | `ophiolite/bundle.py` (no frozen 2.19 module) | the tops with two stated parents (`synthetic-design`, `synthetic-model`), written as 1.19 | `typed_read('tops')` through `test_bundle_stated.stated` |
 
+| 2.21 | `ophiolite/bundle.py` (no frozen 2.21 module) | a seismic volume with its original (`segy/1`, `original.sgy`, 5136 bytes) and a well path given as positions (`well-path-positions-csv/1`, `original.csv`): the contract's synthetic `seismic` and `well-path` fixtures; written on 1 December 2026 (lane e211s3, commit E211 s3 C2) | `write_bundle` over `_core.typed_result` of each contract fixture |
+| 2.22 | `ophiolite/bundle.py` (no frozen 2.22 module) | one `dlis-well-log` asset (`dlis/1`): curve `B3` of the synthetic frame `10B` with its exact `original.dlis` (the E225 s0 C1 synthetic file, 9,432 bytes); written on 1 December 2026 (lane e225s0, commit E225 s0 C4) | `test_dlis_curves.frame('10B')` through `ophiolite.testing.dlis_curve_set` |
+
 The 1.18 and 2.18 descriptor and manifest digests are pinned in `sender-digests.json` beside these directories (their
 other files are the 1.10 / 2.10 LAS and tops files, byte for byte); the 1.19 and 2.19 ones in `stated-digests.json`,
 the same way.

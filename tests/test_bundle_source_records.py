@@ -308,6 +308,8 @@ class Route:
         if parts[-1] == 'provenance':
             self.calls += 1
             return self.answer(unquote(parts[-4]), unquote(parts[-2]), self.calls)
+        if parts[-1] == 'scientific-assets' and self.inner is None:  # h-f3-sample-names: the export's names, none listed
+            return httpx.Response(200, json={'items': [], 'next_cursor': None})
         return self.inner(request) if self.inner else httpx.Response(404, json={'code': 'NOT_FOUND'})
 
 

@@ -1,0 +1,30 @@
+{
+  "label": "ophiolite.data-assets/1: one defect per rule (E221 s0). Each case edits one valid fixture (`document`), or the request below (`instance: request`), by `sets` ([path, value] pairs), `delete` (a path), `duplicate` ([list path, index]: a copy inserted after it) or `swap` ([list path, i, j]). `shape` names the published shape the instance is read against (the page by default, `summary` or `request`). `schema` cases are refused by the published schema at exactly the JSON paths in `fails`; `semantic` cases pass the schema and are refused by data_assets.problems with exactly `reason`.",
+  "request": {"project_id": "p-west", "limit": 20},
+  "schema": [
+    {"name": "authority-unknown", "document": "data-assets-page-1.json", "sets": [[["rows", 0, "authority"], "shared"]], "fails": ["$.rows[0].authority"]},
+    {"name": "problem-unknown", "document": "data-assets-page-1.json", "sets": [[["rows", 0, "problem"], "unnamed"]], "fails": ["$.rows[0].problem"]},
+    {"name": "time-not-utc", "document": "data-assets-page-1.json", "sets": [[["rows", 0, "updated_at"], "2026-11-25T17:12:00+01:00"]], "fails": ["$.rows[0].updated_at"]},
+    {"name": "name-empty", "document": "data-assets-page-1.json", "sets": [[["rows", 0, "name"], ""]], "fails": ["$.rows[0].name"]},
+    {"name": "a-what-column", "document": "data-assets-page-1.json", "sets": [[["rows", 0, "what"], "Made a change"]], "fails": ["$.rows[0]"]},
+    {"name": "next-missing", "document": "data-assets-page-2.json", "delete": ["next"], "fails": ["$"]},
+    {"name": "names-missing", "document": "data-assets-page-1.json", "delete": ["display"], "fails": ["$"]},
+    {"name": "summary-items-zero", "shape": "summary", "document": "data-asset-summary.json", "sets": [[["profiles", 0, "items"], 0]], "fails": ["$.profiles[0].items"]},
+    {"name": "summary-wells-negative", "shape": "summary", "document": "data-asset-summary.json", "sets": [[["wells"], -1]], "fails": ["$.wells"]},
+    {"name": "summary-profile-empty", "shape": "summary", "document": "data-asset-summary.json", "sets": [[["profiles", 4, "profile"], ""]], "fails": ["$.profiles[4].profile"]},
+    {"name": "request-limit-over", "shape": "request", "instance": "request", "sets": [[["limit"], 101]], "fails": ["$.limit"]},
+    {"name": "request-limit-zero", "shape": "request", "instance": "request", "sets": [[["limit"], 0]], "fails": ["$.limit"]},
+    {"name": "request-an-order", "shape": "request", "instance": "request", "sets": [[["order"], "oldest"]], "fails": ["$"]}
+  ],
+  "semantic": [
+    {"name": "blank-row", "document": "data-assets-page-2.json", "sets": [[["rows", 1, "problem"], null], [["rows", 1, "updated_by"], null], [["rows", 1, "updated_at"], null]], "reason": "blank-row"},
+    {"name": "a-problem-on-a-whole-row", "document": "data-assets-page-1.json", "sets": [[["rows", 0, "problem"], "not-recorded"]], "reason": "wrong-problem"},
+    {"name": "no-problem-on-an-unnamed-row", "document": "data-assets-page-2.json", "sets": [[["rows", 1, "problem"], null]], "reason": "wrong-problem"},
+    {"name": "an-unnamed-author-without-a-problem", "document": "data-assets-page-1.json", "sets": [[["display", "member_names"], {"ana": "Ana"}]], "reason": "wrong-problem"},
+    {"name": "older-first", "document": "data-assets-page-1.json", "swap": [["rows"], 0, 1], "reason": "not-newest-first"},
+    {"name": "undated-before-dated", "document": "data-assets-page-2.json", "swap": [["rows"], 1, 2], "reason": "not-newest-first"},
+    {"name": "an-item-twice", "document": "data-assets-page-1.json", "duplicate": [["rows"], 0], "reason": "duplicate-item"},
+    {"name": "summary-older-first", "shape": "summary", "document": "data-asset-summary.json", "swap": [["profiles"], 0, 1], "reason": "not-newest-first"},
+    {"name": "summary-a-profile-twice", "shape": "summary", "document": "data-asset-summary.json", "duplicate": [["profiles"], 0], "reason": "duplicate-profile"}
+  ]
+}

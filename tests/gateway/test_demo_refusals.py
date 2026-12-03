@@ -1,7 +1,9 @@
 """E162 s1 C4 (D8, K9): every route the demo does not serve answers as the gateway answers it. Each command of the
 frozen list runs through cli.entrypoint against the in-process gateway (alice, a member with read access only) and
 against the demo serving a bundle in the same project, each through a recording transport: the routes reached are the
-frozen ones, HTTP status and envelope are equal (the error's request_id aside), and so are the CLI's words and exit."""
+frozen ones, HTTP status and envelope are equal (the error's request_id aside), and so are the CLI's words and exit.
+h-demo-check-sees-items (D3, D5): the demo lists its items, so withdrawing one and sending an upload's next version are
+compared on an item both sides hold: alice's upload, whose id the demo's bundle gives its log of the same bytes."""
 import json
 import re
 import sys
@@ -13,7 +15,7 @@ from ophiolite import Client, cli, testing
 from ophiolite.testing import BundleApplications, FixtureServer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from test_demo_bundle_server import DESCENDING, Log, demo_bundle, typed  # noqa: E402
+from test_demo_bundle_server import ASCENDING, DESCENDING, Log, demo_bundle, typed  # noqa: E402
 
 ORIGIN = 'https://workspace.example'
 READER = {'Authorization': 'Bearer oph_api_alice:read'}
@@ -26,9 +28,17 @@ FROZEN = [
      [('POST', 'capabilities/describe'), ('POST', 'upload-runs/list'), ('POST', 'upload-runs/start')]),
     ('exchange import table', ['exchange', 'import', 'table', '{table}', '--target', 'wells'], [('POST', 'table-imports/read')]),
     ('account share', ['account', 'share', '--asset', '{asset}', '--read', 'bob'], [('GET', 'scientific-assets')]),
-    ('results withdraw', ['results', 'withdraw', '@{asset}:{revision}', '--reason', 'demo'], [('POST', 'catalog/inventory')]),
+    ('results withdraw', ['results', 'withdraw', '@nothing-here:{revision}', '--reason', 'demo'], [('POST', 'catalog/inventory')]),  # an item neither holds
     ('data wells from-run', ['data', 'wells', 'from-run', 'run-1', '--create-all'], [('POST', 'well-names/propose')]),
 ]
+# (command, its argv, the routes it reaches in order) on the item both sides hold; {item}, {revision}, {work} per side
+HELD = [
+    ('results withdraw', ['results', 'withdraw', '@{item}:{revision}', '--reason', 'demo'],
+     [('POST', 'catalog/inventory'), ('POST', 'applications/result-history'), ('POST', 'stages/get'), ('POST', 'stages/transition')]),
+    ('exchange send --of', ['exchange', 'send', '{work}/got/artifact.las', '--profile', 'las2/1', '--name', 'x', '--how', 'x', '--of', '{item}',
+                            '--based-on', '{item}', '--rights-confirmed', '--work', '{work}/held'], [('POST', 'las-uploads/upload')]),
+]
+UPLOADED = Log('uploaded', 'SYN-C', ASCENDING, project='p')  # the bytes alice uploads; the demo's log of the same bytes
 
 
 class Recording(httpx.BaseTransport):
@@ -76,15 +86,20 @@ def both(web, demo, tmp_path, monkeypatch, capsys, argv):
             run(tmp_path, monkeypatch, capsys, server.url, local, argv), local.seen)
 
 
-def envelope(route, status, body):
+def envelope(route, status, body, held=None):
     """What is compared of one answer: an error's envelope without its request_id, the CLI-read members of the
-    capabilities answer, a catalogue's status only (each serves its own assets), any other body whole."""
+    capabilities answer, a catalogue's status only (each serves its own assets), an inventory's members and the row of
+    the item both hold (each lists its own others), a history without its time, any other body whole."""
     value = json.loads(body)
     if status >= 400:
         assert re.fullmatch(r'req_[0-9a-f]{24}', value.pop('request_id')), body
         return value
     if route == 'capabilities/describe': return {k: value[k] for k in DESCRIBED}
-    return None if route == 'scientific-assets' else value
+    if route == 'catalog/inventory':
+        return sorted(value), [{k: a[k] for k in ('kind', 'authority', 'revision', 'name', 'profile', 'by')} for a in value['assets'] if a['asset_id'] == held]
+    if route == 'applications/result-history':
+        return {**value, 'revisions': [{k: v for k, v in r.items() if k != 'published_at'} for r in value['revisions']]}
+    return None if route.startswith('scientific-assets') else value
 
 
 @pytest.mark.parametrize('name,argv,routes', FROZEN, ids=[f[0] for f in FROZEN])
@@ -125,3 +140,43 @@ def test_a_removed_row_or_a_changed_sentence_makes_that_command_differ(web, demo
     monkeypatch.setattr(testing, 'DEMO_ANSWERS', rows)
     said, _, said_demo, _ = both(web, demo, tmp_path, monkeypatch, capsys, argv)
     assert said[0] == said_demo[0] == 4 and said_demo[2] == 'This upload is unknown.\n' != said[2]
+
+
+@pytest.fixture
+def held(web, tmp_path):
+    """Alice uploads a log with a key that writes; the demo's bundle carries a log of the same bytes under the upload's
+    id and name, and well tops. Then both list one item alike."""
+    from ophiolite import Credential
+    las = tmp_path / 'SYN-C.las'; las.write_bytes(UPLOADED.artifact)
+    Client(ORIGIN, 'p', Credential.bearer('oph_api_alice:read,write'), web.c).upload(las, attribution='Synthetic', rights_confirmed=True, audience=[])
+    [item] = web.c.post('/api/v1/projects/p/catalog/inventory', json={'project_id': 'p'}, headers=READER).json()['assets']
+    reads = [Log(item['asset_id'], 'SYN-C', ASCENDING, project='p'), typed('tops', project='p')]
+    applications = BundleApplications(demo_bundle(tmp_path, reads, names={item['asset_id']: item['name']}))
+    with FixtureServer(applications) as server:
+        yield server, applications, item
+
+
+@pytest.mark.parametrize('name,argv,routes', HELD, ids=[h[0] for h in HELD])
+def test_an_item_both_hold_is_refused_alike(web, held, tmp_path, monkeypatch, capsys, name, argv, routes):
+    """Mutations: the demo lists the item as `native` or under another name → the inventory rows differ; the
+    stages/transition or las-uploads/upload row removed → the generic 404 and exit 4; the history's `by` or the stage's
+    author not the person → that body differs."""
+    server, applications, item = held
+    assert item['revision'] == UPLOADED._wire_descriptors[0]['revision']  # the same bytes on both sides
+    said = {}
+    for side, url, transport in (('gateway', ORIGIN, Recording(web.c._transport)), ('demo', server.url, Recording(httpx.HTTPTransport()))):
+        work = tmp_path / side
+        fill = lambda a: a.format(item=item['asset_id'], revision=item['revision'], work=work)
+        got = run(tmp_path, monkeypatch, capsys, url, transport,
+                  ['data', 'get', '--item', item['asset_id'], '--curve', 'GR', '--output', str(work / 'got'), '--work', str(work / 'held')])
+        assert got[0] == 0, got
+        transport.seen.clear()
+        said[side] = run(tmp_path, monkeypatch, capsys, url, transport, [fill(a) for a in argv]), transport.seen
+    (gateway_said, gateway), (demo_said, local) = said['gateway'], said['demo']
+    assert [(m, r) for m, r, _, _ in gateway] == routes
+    assert [(m, r) for m, r, _, _ in local] == routes
+    for (_, route, status, body), (_, _, status_demo, body_demo) in zip(gateway, local):
+        assert status_demo == status, route
+        assert envelope(route, status_demo, body_demo, item['asset_id']) == envelope(route, status, body, item['asset_id']), route
+    assert demo_said == gateway_said and gateway_said[0] == 3
+    assert applications.reached[-1] == ('POST', '/api/v1/projects/p/' + routes[-1][1])

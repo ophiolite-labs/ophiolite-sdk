@@ -24,6 +24,7 @@ def test_full_values_axis_and_metadata(name,method):
     assert actual.shape==(5,2)
     expected_meta=oracle['expected_descriptor']
     expected_meta={**expected_meta,'contracts':{**expected_meta['contracts'],'registry_version':json.loads((Path(__file__).parents[1]/'ophiolite/contracts/registry.json').read_text())['version']},
+                   'axis':{**expected_meta['axis'],'kind':'depth'},  # E225 s0: a LAS index reads as a depth
                    'osdu_kind':None,'osdu_kind_reason':None}  # E168 s1 (D1): these served descriptors predate the pair; the bundled registry
     assert meta.model_dump()==expected_meta
     assert np.isnan(actual).sum(axis=0).tolist()==[1,1]

@@ -58,7 +58,8 @@ class AxisMismatch(OphioliteError):
     code='axis-mismatch'
 
     def __init__(self,curves,reason,first_differing_index=None):
-        labels={'values':'depth coordinates','unit':'depth units','reference':'depth references','interpretation':'reader interpretations','source':'exact source versions'}
+        labels={'values':'depth coordinates','unit':'depth units','reference':'depth references','interpretation':'reader interpretations','source':'exact source versions',
+                'index-kind':'index kinds (depth or time)'}  # E225 s0
         self.curves,self.reason,self.first_differing_index=tuple(curves),reason,first_differing_index
         super().__init__('These curves have different '+labels.get(reason,'scientific context')+'.',
                          'Read them separately or align them explicitly; no resampling or unit conversion was performed.',

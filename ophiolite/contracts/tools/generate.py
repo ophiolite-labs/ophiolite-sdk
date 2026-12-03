@@ -83,6 +83,7 @@ def schemas():
     from project_gateway.scientific_assets import SeismicVolumePublished; from project_gateway.volume_windows import VolumeWindow3  # E175 s0
     for model in (SeismicVolumePublished, VolumeWindow3): write(CONTRACTS / model.CONTRACT['path'], model.model_json_schema())  # E175 s0: apart from the shared tuple
     from project_gateway.affected import Affected; write(CONTRACTS / Affected.CONTRACT['path'], Affected.model_json_schema())  # E177 s0: one line, apart from the shared tuple
+    from project_gateway.data_assets import DataAssets; write(CONTRACTS / DataAssets.CONTRACT['path'], DataAssets.model_json_schema())  # E221 s0: one line, apart from the shared tuple
     from project_gateway.outcome_trials import OutcomeTrial; write(CONTRACTS / OutcomeTrial.CONTRACT['path'], OutcomeTrial.model_json_schema())  # E176 s0: one line, apart from the shared tuple
     from project_gateway.chains import ChainDeclaration, ChainRun, ChainDue  # E178 s0: one line, apart from the shared tuple
     for model in (ChainDeclaration, ChainRun, ChainDue): write(CONTRACTS / model.CONTRACT['path'], model.model_json_schema())  # E178 s0
@@ -97,6 +98,7 @@ def schemas():
     from project_gateway.public_store import PublicStore; write(CONTRACTS / PublicStore.CONTRACT['path'], PublicStore.model_json_schema())  # E212 s0: one line, apart from the shared tuple
     from project_gateway.documents import Document; write(CONTRACTS / Document.CONTRACT['path'], Document.model_json_schema())  # E222 s0: one line, apart from the shared tuple
     from project_gateway.activity_item import ActivityItem; write(CONTRACTS / ActivityItem.CONTRACT['path'], ActivityItem.model_json_schema())  # adhoc-activity-item-names C1: one line, apart from the shared tuple
+    from project_gateway.scientific_assets import AssumedPaths; write(CONTRACTS / AssumedPaths.CONTRACT['path'], AssumedPaths.model_json_schema())  # E220 s6 C1 (K9): one line, apart from the shared tuple
     from project_gateway.criteria import StepCriteria, RuleEvidence  # E189 s0: one line, apart from the shared tuple
     for model in (StepCriteria, RuleEvidence): write(CONTRACTS / model.CONTRACT['path'], model.model_json_schema())  # E189 s0
     for model in (CheckRecord, DerivationRecord, DerivationRecordV2, Parameters, Asset, Curve, ScientificContext, AssetSummary, TypedContext, WellTops, Trajectory, GridSurface, TriangulatedSurface, PointSet, PolylineSet, SeismicVolume, SeismicSlice,

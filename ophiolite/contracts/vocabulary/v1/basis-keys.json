@@ -83,7 +83,9 @@
     "column_start",
     "encoding",
     "layer",
-    "undefined_code"
+    "undefined_code",
+    "frame",
+    "depth_reference"
   ],
   "compare": {
     "exact": "equal only when the stated texts are identical",

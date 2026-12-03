@@ -43,15 +43,24 @@ import segyio
 FLAT = "The cube's corners do not span an area; the Python target cannot place wells on it."
 field = segyio.TraceField
 inline = expected['inline']
+gaps = None
 if expected['cube']:
-    with segyio.open(str(files / expected['cube']), iline=189, xline=193) as cube:
+    sparse = 'gaps' in expected  # a cube with positions without a trace holds only the traces it has
+    with segyio.open(str(files / expected['cube']), iline=189, xline=193, ignore_geometry=sparse) as cube:
         rows = []
         for header in cube.header:
             scalar = header[field.SourceGroupScalar]
             scale = 1 / -scalar if scalar < 0 else (scalar or 1)
             rows.append((header[field.INLINE_3D], header[field.CROSSLINE_3D], header[field.CDP_X] * scale, header[field.CDP_Y] * scale))
-        section = np.asarray(cube.iline[inline], dtype=np.float32)  # one row per crossline
-        crosslines = [int(c) for c in cube.xlines]
+        if sparse:  # every crossline any trace has; a crossline without a trace on this inline is a gap (no value)
+            crosslines = sorted({int(r[1]) for r in rows})
+            section = np.full((len(crosslines), len(cube.samples)), np.nan, dtype=np.float32)
+            for n, r in enumerate(rows):
+                if r[0] == inline: section[crosslines.index(r[1])] = cube.trace[n]
+            gaps = [c for c, row in zip(crosslines, section) if np.isnan(row).all()]
+        else:
+            section = np.asarray(cube.iline[inline], dtype=np.float32)  # one row per crossline
+            crosslines = [int(c) for c in cube.xlines]
         times = [float(t) for t in cube.samples]
     grid = np.array(rows, dtype=float)
     x0, y0 = grid[0, 2], grid[0, 3]
@@ -181,7 +190,8 @@ if expected['cube']:
                'image': {'shape': list(drawn.shape), 'values': [float(drawn[k, n]) for n in picks], 'extent': [float(v) for v in image.get_extent()], 'origin': image.origin}}
     plt.close(fig)
     samples = [{'crossline': crosslines[n], 'index': k, 'value': float(section[n, k])} for n in picks]
-    inline_sum = math.fsum(float(v) for v in section.ravel())
+    inline_sum = math.fsum(float(v) for c, row in zip(crosslines, section) if c not in (gaps or ()) for v in row)  # a gap holds no value
+    if gaps != expected.get('gaps'): differences.append('the crosslines without a trace')
     if inline != expected['inline'] or crosslines != list(range(expected['crosslines'][0], expected['crosslines'][1] + 1, expected['crosslines'][2])):
         differences.append('the inline or its crosslines')
     for got, want in zip(samples, expected['samples']):
@@ -218,7 +228,7 @@ for got, want in zip(read_tops, expected.get('tops', [])):
 if len(read_tops) != len(expected.get('tops', [])): differences.append('the number of wells with tops')
 result = {'inline': inline, 'samples': samples, 'inline_sum': inline_sum,
           'wells': [dict(w, inline=round(w['inline'], 2) + 0.0, crossline=round(w['crossline'], 2) + 0.0) if w['inline'] is not None else w for w in wells],
-          'without_logs': without_logs, 'plotted': plotted, 'differences': differences,
+          'without_logs': without_logs, 'plotted': plotted, 'differences': differences, **({'gaps': gaps} if gaps is not None else {}),
           **({'lines': [{k: v for k, v in got.items() if k != 'section'} for got in read_lines]} if 'lines' in expected else {}),
           **({'time_depth': [{'well': got['well'], 'path': got['path'], 'pairs': len(got['pairs'])} for got in read_models]} if 'time_depth' in expected else {}),
           **({'tops': [{'well': got['well'], 'path': got['path'], 'tops': len(got['tops'])} for got in read_tops]} if 'tops' in expected else {})}

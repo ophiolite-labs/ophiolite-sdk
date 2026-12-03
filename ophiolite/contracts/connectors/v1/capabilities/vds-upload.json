@@ -1,0 +1,42 @@
+{
+  "schema": "ophiolite.connector-capability/1",
+  "id": "vds-upload",
+  "display_name": "OpenVDS volume upload",
+  "kind": "source",
+  "summary": "Upload an OpenVDS volume in a deployment that installs the OpenVDS reader; it is converted to SEG-Y and lands as a seismic volume, and the exact VDS file is retained beside it.",
+  "host": {
+    "name": "Web browser",
+    "versions": [],
+    "os": [
+      "browser"
+    ]
+  },
+  "routes": [
+    {
+      "profile": "vds/1",
+      "data": "A 3D seismic volume, converted to SEG-Y",
+      "direction": "read",
+      "exact_old_revisions": "retained",
+      "change_detection": "none",
+      "losses": [
+        "Channels other than the amplitude channel, and the volume's metadata beyond its axes, coordinate system and stated names, are kept only in the exact original",
+        "A lossy (Wavelet) volume lands with the values it decompresses to; its tolerance is recorded"
+      ],
+      "unsupported": [
+        "OpenVDS in the published image (the reader is installed by the deployment)",
+        "volumes on a cloud store (a local .vds file only)",
+        "volumes larger than 32 MiB as a VDS file",
+        "2D, 4D and sparse volumes, and channels other than one 32-bit float amplitude",
+        "automatic re-upload"
+      ],
+      "qualification": {
+        "status": "unverified",
+        "platforms": [],
+        "date": null,
+        "evidence": null
+      }
+    }
+  ],
+  "redistribution": "Read by the OpenVDS wheel (openvds 3.4.9, CC BY-ND 4.0), installed unmodified by the deployment into its own environment and never shipped in the published image.",
+  "example": "ophiolite read-data --asset <id> --revision <rev> --output folder"
+}

@@ -1,0 +1,14 @@
+{
+  "project": "p-west",
+  "as_of": "2026-11-27T12:00:00Z",
+  "rows": [
+    {"asset_id": "a-horizon", "authority": "retained", "revision": "r-horizon-2", "profile": "esri-ascii-grid/1", "kind": "uploaded", "name": "Top Delft",
+     "updated_by": "ben", "updated_at": "2026-11-25T16:12:00Z", "problem": null},
+    {"asset_id": "a-gr", "authority": "retained", "revision": "r-gr-1", "profile": "las2/1", "kind": "uploaded", "name": "WLD-GT-01, GR",
+     "updated_by": "ana", "updated_at": "2026-11-22T09:31:00Z", "problem": null},
+    {"asset_id": "a-dt", "authority": "retained", "revision": "r-dt-1", "profile": "las2/1", "kind": "uploaded", "name": "WLD-GT-01, DT",
+     "updated_by": "ana", "updated_at": "2026-11-21T10:00:00Z", "problem": null}
+  ],
+  "next": "2026-11-21T10:00:00Z|retained|a-dt",
+  "display": {"member_names": {"ana": "Ana", "ben": "Ben"}}
+}

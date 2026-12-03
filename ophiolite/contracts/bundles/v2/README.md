@@ -193,3 +193,27 @@ Every change only widens: nothing becomes required, nothing is renamed or tighte
 admitted is still admitted. The v1 schema is unchanged (a 1.x manifest's `observations.entities_omitted` is still
 refused there). A writer still names the lowest minor its content needs, so a bundle with a wells table stays 2.17.0.
 `test_bundle_contract.py` removes each widening and compares the result with 2.19 byte for byte.
+
+## 2.21 — a seismic volume and a well path travel with their originals (E211 s3, additive)
+
+Two asset types are added so that a sample project with seismic and well paths can travel as one bundle:
+
+- `seismic-volume`, profile `segy/1` only: the volume's SEG-Y original travels as its `original` file, exactly once,
+  within the file bound (32 MiB). Volumes larger than that are still exported only as chosen slices (2.3). Profiles
+  `segy/2` and `segy/3` are refused in a bundle.
+- `well-path`, profile `well-path-positions-csv/1`: a well path given as stated positions (`md,x,y,tvdss`), with its
+  original exactly once. A path the product assumed is never bundled as a well path.
+
+Neither type carries `slices`. A manifest holding either names bundle 2.21 or later, with or without a folder block
+(the rule sits in the manifest's `then` and `else`). Every manifest 2.20 admitted is still admitted.
+`test_bundle_contract.py` removes the two types, the asset rule, the manifest rule and the sentence and compares the
+result with 2.20 byte for byte. Readers before 2.21 refuse either type as an unknown type.
+
+## 2.22 — the curves of a DLIS frame (E225 s0, additive)
+
+The asset type `dlis-well-log` carries the curves landed from one frame of a DLIS file, each with its descriptor
+(`DlisInterpretation` names the frame and the logical file), beside the DLIS file itself as the original
+(`original.dlis`). A reader before 2.22 refuses the bundle as having an asset of an unknown type, rather than reading
+a DLIS original as a LAS file. An import uploads the original as `dlis/1` and declares the frame its curves were read
+from. Nothing else changes; every manifest 2.21 admitted is still admitted. `test_bundle_contract.py` removes the type
+and the sentences and compares the result with 2.21 byte for byte.

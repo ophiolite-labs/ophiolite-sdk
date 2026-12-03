@@ -17,7 +17,8 @@ TYPES = ('well-tops', 'trajectory', 'regular-grid-surface', 'triangulated-surfac
          'wavelet', 'model-section', 'seismic-section', 'well-location', 'time-depth', 'feature-set', 'table', 'well-path',
          'well-residual',  # E119b
          'well-set',  # E119a s1
-         'seismic-line')  # E137 s1
+         'seismic-line',  # E137 s1
+         'assumed-paths')  # E220 s6: never a survey
 WAVELET_DT = (0.0005, 0.01)  # E53 D7: a bounded spectrum (at most 1001 bins of 1 Hz)
 WAVELET_SAMPLES = (3, 4095)
 
@@ -672,13 +673,38 @@ class Table(TypedData):
                                                           ', %d not read' % len(self.not_read) if self.not_read else '', self.profile)
 
 
+class AssumedPaths(TypedData):
+    """The assumed vertical paths of one wells import (E220 s6), one per row of its retained copy that mapped a total
+    depth. Each path is vertical, from 0 to that depth in the unit, depth kind and reference the import stated. A path
+    is assumed, never surveyed: the item is marked `assumed` and so is every path, and every path names its `basis`
+    (the field, the column and the row it was read from). The verified read refuses a body without them."""
+    type = 'assumed-paths'
+    assumed = True
+
+    @property
+    def paths(self):
+        """{row key: path}, each path with `assumed` and `basis` beside its depths."""
+        return self.data['rows']
+
+    @property
+    def lineage(self):
+        """The wells import's retained copy {asset_id, revision} and the import id."""
+        return self.data['lineage']
+
+    def __len__(self): return len(self.paths)
+
+    def __repr__(self):
+        return '<AssumedPaths %d assumed vertical paths, not surveys>' % len(self)
+
+
 CLASSES = {'well-tops': WellTops, 'trajectory': Trajectory, 'regular-grid-surface': GridSurface,
            'triangulated-surface': TriangulatedSurface, 'point-set': PointSet, 'polyline-set': PolylineSet, 'seismic-volume': SeismicVolume,
            'wavelet': Wavelet, 'model-section': ModelSection, 'seismic-section': SeismicSection, 'well-location': WellLocation,
            'time-depth': TimeDepth, 'feature-set': FeatureSet, 'table': Table, 'well-path': WellPath,
            'well-residual': WellResidual,  # E119b
            'well-set': WellSet,  # E119a s1
-           'seismic-line': SeismicLine}  # E137 s1
+           'seismic-line': SeismicLine,  # E137 s1
+           'assumed-paths': AssumedPaths}  # E220 s6
 
 
 def minimum_curvature(stations):

@@ -16,7 +16,7 @@ GROUPS = (
      ('login', 'logout', 'status', 'doctor', 'projects', 'orgs', 'teams', 'access-history', 'ai-use', 'share', 'audience', 'rights')),
     ('data', 'Read what you may see: curves, wells, lists and exact revisions',
      ('curves', 'wells', 'list', 'fetch', 'read-data', 'entities', 'changes', 'check', 'get', 'find', 'kinds', 'surveys', 'survey',
-      'holders')),  # find: E145 s3; kinds: E168 s1; surveys: E142 s1; holders: E171 s1
+      'holders', 'catalog')),  # find: E145 s3; kinds: E168 s1; surveys: E142 s1; holders: E171 s1; catalog: E221 s0
     ('exchange', 'Bring files in and take bundles out',
      ('import', 'upload', 'export', 'bundle', 'send', 'made-for', 'deliver', 'intake', 'source', 'sources', 'repositories', 'well-imports',
       'sample', 'new-data', 'templates', 'template', 'targets', 'layouts', 'table-kinds', 'org-connections')),  # table-kinds: E203 s1

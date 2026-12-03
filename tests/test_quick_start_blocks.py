@@ -29,6 +29,7 @@ LANGUAGES = ('sh', 'python')
 EPIC = re.compile(r'\bE[0-9]{1,3}[a-z]?\b')
 MARKER = re.compile(r'^<!-- not-run: (.*) -->$')
 INDENT = '     '  # the demo prints each command indented five spaces
+KEPT = 'ophiolite-demo/f3-block.zip'  # where the demo keeps the bundle it downloaded (demo.FOLDER / demo.BUNDLE_NAME)
 
 # The synthetic bundle (fixed constants of this test): the first log is first in the catalogue and first by well name,
 # so the demo's fetch line and the README's Python block both read it.
@@ -76,14 +77,24 @@ def checked(text):
 
 
 def demo_line(found):
-    """The block and line that start the demo, and the bundle path it names."""
+    """The block and line that start the demo, and the bundle path it names: a bare `ophiolite demo` names the copy the
+    demo keeps after its first download (KEPT), which the test seats there so the run stays offline."""
     for block in found:
         for line in block.lines:
             argv = shlex.split(line)
             if block.reason is None and argv[:2] == ['ophiolite', 'demo'] and argv[2:3] != ['stop']:
+                if len(argv) == 2: return block, line, KEPT
                 assert argv[2:3] == ['--bundle'] and len(argv) == 4, line
                 return block, line, argv[3]
     raise AssertionError('no block starts ophiolite demo')
+
+
+def seat(path):
+    """Before PLACE puts the bundle at PATH: the kept copy's folder, made as the demo makes it (0700, its marker), so a
+    bare `ophiolite demo` serves the kept bundle and never asks the public store."""
+    if str(path).endswith(KEPT):
+        path.parent.mkdir(mode=0o700)
+        (path.parent / '.ophiolite-demo').write_text('Made by ophiolite demo; ophiolite demo stop ends its server.\n')
 
 
 def shape(argv):
@@ -132,7 +143,7 @@ def run_page(page, folder, python, place, verbatim=False):
     Returns (demo's printed commands, (block, results of the three commands), Python blocks' output, not-run reasons)."""
     found = checked(page.read_text(encoding='utf-8'))
     _, start, bundle = demo_line(found)
-    place(folder / bundle)
+    seat(folder / bundle); place(folder / bundle)
     commands, three, said, skipped = None, None, [], []
     try:
         for block in found:

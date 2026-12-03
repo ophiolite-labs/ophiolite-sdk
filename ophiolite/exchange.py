@@ -348,7 +348,7 @@ REFUSALS = {c.outcome: c for c in (NotVisible, CannotReadHere, Damaged, MapUnava
 # E173 s0 (D3): the closed list of type words, one per source profile of the registry (checked by
 # tests/test_exchange_type_words.py); a literal table, since the core reads no files and the plug-in carries no contracts.
 TYPE_WORDS = {
-    'well log': ('las2/1', 'osdu-welllog-parquet/1'),
+    'well log': ('las2/1', 'osdu-welllog-parquet/1', 'dlis/1'),
     'horizon': ('esri-ascii-grid/1', 'zmap-plus-grid/1', 'cps3-ascii-grid/1', 'irap-ascii-grid/1', 'opendtect-horizon-ascii/1', 'petrel-horizon-ilxl/1'),
     'point set': ('points-csv/1', 'petrel-points-attributes/1'),
     'map': ('geotiff/1', 'petrel-scattered-data/1'),
@@ -360,7 +360,7 @@ TYPE_WORDS = {
     'time-depth table': ('time-depth-csv/1',),
     'surface': ('mesh-text/1', 'gocad-ascii/1'),
     'fault sticks': ('petrel-faultsticks/1', 'opendtect-faultsticks/1'),
-    'seismic volume': ('segy/1', 'segy/2', 'segy/3'),
+    'seismic volume': ('segy/1', 'segy/2', 'segy/3', 'vds/1'),
     'seismic line': ('segy-line/1',),
     'seismic section': ('seismic-section-text/1',),
     'wavelet': ('wavelet-text/1',),
@@ -370,7 +370,7 @@ TYPE_WORDS = {
     'RESQML package': ('resqml-epc/1',),
     'OSDU record': ('osdu-record/1',),
 }
-NO_WORD = ('native-external/1',)  # named by name only
+NO_WORD = ('native-external/1', 'assumed-paths/1')  # named by name only; E220 s6: an assumed path is never listed or sent as a survey
 
 
 def type_profiles(word):

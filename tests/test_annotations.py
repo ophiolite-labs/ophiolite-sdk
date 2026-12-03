@@ -58,6 +58,9 @@ RETURNS = {
         'configure': 'Binding',
         'create_survey': 'dict[str, Any]',
         'curve_window': 'CurveWindow',
+        'data_asset_pages': 'Iterator[dict[str, Any]]',
+        'data_asset_summary': 'dict[str, Any]',
+        'data_assets': 'dict[str, Any]',
         'describe': 'ScientificAsset',
         'diff': 'ResultDiff',
         'documents': 'DocumentClient',
@@ -71,6 +74,7 @@ RETURNS = {
         'find': 'SearchAnswer | SearchAnswerByMeaning',
         'find_all': 'Iterator[SearchRow]',
         'find_log': 'AssetItem',
+        'from_address': 'Client',  # E231 s0
         'from_configuration': 'Client',
         'grant_ai_use': 'dict[str, Any]',
         'grants': 'Grants',
@@ -274,7 +278,10 @@ ANY_ALLOWED = {
     (Client, 'affected_pages'): 'each raw page, validated against ophiolite.affected/1 (Affected) and yielded as served',
     (Client, 'holder_pages'): 'each raw page, validated against ophiolite.held-copies/1 (HeldCopies) and yielded as served',
     (Client, 'holders'): "the first holders page as a dict with every page's rows",
-    (Client, 'receipt_pages'): 'each raw page, validated against ophiolite.transfer-receipts/1 and yielded as served',
+    (Client, 'data_asset_pages'): 'each raw page, validated against ophiolite.data-assets/1 (DataAssets) and yielded as served',
+    (Client, 'data_assets'): "the first data-assets page as a dict with every page's rows and names",
+    (Client, 'data_asset_summary'): "a validated summary of ophiolite.data-assets/1 (DataAssetSummary) as served",
+    (Client, 'receipt_pages'):'each raw page, validated against ophiolite.transfer-receipts/1 and yielded as served',
     (Client, 'receipts'): "the first receipts page as a dict with every page's gets",
     (Client, 'proposals'): "data['proposals'] of a validated ophiolite.agent-proposals/1 envelope, each as served",
     (Wells, 'to_geojson'): 'a GeoJSON FeatureCollection built here from the wells',
@@ -366,6 +373,7 @@ RETURNS[AsyncClient] = {
     'assets': 'AsyncIterator[AssetItem]',  # yields each catalogue item
     'close': 'None',
     'curve_window': 'CurveWindow',  # window.result()
+    'data_asset_pages': 'list[dict[str, Any]]',  # _listed('data_asset_pages', ...)
     'describe': 'ScientificAsset',  # _core.verify_descriptor
     'export_slices': 'Bundle',  # write_bundle, in a worker
     'find_all': 'list[SearchRow]',  # _listed('find_all', ...)
@@ -386,7 +394,7 @@ RETURNS[AsyncClient] = {
 }
 # D2: each coroutine the loop attaches answers, awaited, what its Client method returns (functools.wraps copies the
 # annotation; tests/test_async_declarations.py holds the declarations to the same text).
-ASYNC_ATTACHED = '''add_survey_members affected configure create_survey download download_original export find find_log grants history
+ASYNC_ATTACHED = '''add_survey_members affected configure create_survey data_asset_summary data_assets download download_original export find find_log grants history
 holders identify_survey inspect inspect_las link_survey_members members options publish receipts recover relate_survey_members
 remove_survey_members rename_survey replace_survey_member restate_survey result_download result_preview results run_input
 served_limits share start survey unrelate_survey_members upload_data upload_info upload_las withdraw_survey'''.split()

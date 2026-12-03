@@ -1,6 +1,6 @@
 {
   "schema": "ophiolite.contracts-registry/1",
-  "version": "1.158.0",
+  "version": "1.165.0",
   "title": "Ophiolite contracts registry",
   "description": "Every schema, profile and document Ophiolite publishes under contracts/, with its id, version, lifecycle and registry-relative path. The directory references nothing outside itself.",
   "id_grammar": "^[a-z0-9][a-z0-9.-]*(/[a-z0-9.-]+)*/[0-9]+$",
@@ -37,7 +37,7 @@
     },
     {
       "id": "ophiolite.scientific-asset/1",
-      "version": "1.40.0",
+      "version": "1.43.0",
       "lifecycle": "preview",
       "path": "assets/v1/schema.json",
       "title": "ScientificAsset",
@@ -45,15 +45,15 @@
     },
     {
       "id": "ophiolite.application-curve/1",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "lifecycle": "preview",
       "path": "assets/v1/curve-schema.json",
       "title": "ApplicationCurve",
-      "description": "A normalized LAS curve as the source stored it, with its source reference, digest and interpretation identity."
+      "description": "A normalized LAS curve, or one channel of a DLIS frame, as the source stored it, with its source reference, digest and interpretation identity."
     },
     {
       "id": "ophiolite.curve-context/1",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "lifecycle": "preview",
       "path": "assets/v1/curve-context-schema.json",
       "title": "ScientificContext",
@@ -69,7 +69,7 @@
     },
     {
       "id": "ophiolite.curve-columns/1",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "lifecycle": "preview",
       "path": "assets/v1/curve-columns-header-schema.json",
       "title": "CurveColumnsHeader",
@@ -196,11 +196,11 @@
     },
     {
       "id": "ophiolite.portable-bundle/2",
-      "version": "2.20.0",
+      "version": "2.22.0",
       "lifecycle": "preview",
       "path": "bundles/v2/manifest-schema.json",
       "title": "PortableBundleManifestV2",
-      "description": "Portable bundle 2: exact selected revisions of well logs, well tops, trajectories, regular-grid surfaces, meshes, point sets, fault sticks, seismic slices, wavelets, rock model sections, seismic sections, time-depth tables and feature sets with files, digests, served context, permitted lineage and relationships; 2.8 (E23c) carries the source package, its companion members and the interpretation of a recipe-read point set or a Shapefile-read feature set; 2.9 (E107a) carries the original a file read on a computer was read from, beside the recorded reading; 1.10/2.10 (E122 s5b) carry each exported revision's source record as the gateway served it; 2.11 (E123 S1f-c) carries a packaged polyline set (Petrel fault sticks); 2.12 (E116 s1) carries a project folder block, and with it may list no assets (a folder ophiolite-mapper writes alone); 2.13 (E142 s0) carries surveys, their members by exact revision and the relations between them; 2.14 (E117 s1) carries a project folder block of its own format (ophiolite.project-folder/2), which any program may write; 2.15 (E147 s0) carries a citation block and the standard descriptors derived from it, and a media type on asset files; 2.16 (E147 s2b) describes a cited bundle's well tops, deviation surveys, time-depth tables and point sets as Croissant record sets read from their normalized data; 2.19 (E192 s0) carries the stated parents beside the parents (the format minors 2.17 and 2.18 were taken by E162 s2a and E182 s2b without a schema change); 2.20 (E211 s1, additive) admits what the SDK writer already wrote: the well-table type, a relationship subject's row, null evidence source and statement, and observations.entities_omitted."
+      "description": "Portable bundle 2: exact selected revisions of well logs, well tops, trajectories, regular-grid surfaces, meshes, point sets, fault sticks, seismic slices, wavelets, rock model sections, seismic sections, time-depth tables and feature sets with files, digests, served context, permitted lineage and relationships; 2.8 (E23c) carries the source package, its companion members and the interpretation of a recipe-read point set or a Shapefile-read feature set; 2.9 (E107a) carries the original a file read on a computer was read from, beside the recorded reading; 1.10/2.10 (E122 s5b) carry each exported revision's source record as the gateway served it; 2.11 (E123 S1f-c) carries a packaged polyline set (Petrel fault sticks); 2.12 (E116 s1) carries a project folder block, and with it may list no assets (a folder ophiolite-mapper writes alone); 2.13 (E142 s0) carries surveys, their members by exact revision and the relations between them; 2.14 (E117 s1) carries a project folder block of its own format (ophiolite.project-folder/2), which any program may write; 2.15 (E147 s0) carries a citation block and the standard descriptors derived from it, and a media type on asset files; 2.16 (E147 s2b) describes a cited bundle's well tops, deviation surveys, time-depth tables and point sets as Croissant record sets read from their normalized data; 2.19 (E192 s0) carries the stated parents beside the parents (the format minors 2.17 and 2.18 were taken by E162 s2a and E182 s2b without a schema change); 2.20 (E211 s1, additive) admits what the SDK writer already wrote: the well-table type, a relationship subject's row, null evidence source and statement, and observations.entities_omitted; 2.21 (E211 s3, additive) carries a seismic volume with its SEG-Y original (segy/1) and a well path given as positions, each within the file bound; 2.22 (E225 s0, additive) carries the curves of one frame of a DLIS file beside the file (asset type dlis-well-log)."
     },
     {
       "id": "ophiolite.polyline-set/1",
@@ -406,11 +406,11 @@
     },
     {
       "id": "ophiolite.entity-assets/1",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "lifecycle": "preview",
       "path": "entities/v1/entity-assets-schema.json",
       "title": "EntityAssets",
-      "description": "The exact revisions associated with an entity that the caller may read, with the evidence of each association (E20); 1.2.0: with include_parts, a well's and its readable wellbores' items, each naming its entity (E66); 1.4.0: each item's origin and, for a well log, each recorded curve with the quantity, status and OSDU LogCurveFamily catalog describe states for it (E210 s0)."
+      "description": "The exact revisions associated with an entity that the caller may read, with the evidence of each association (E20); 1.2.0: with include_parts, a well's and its readable wellbores' items, each naming its entity (E66); 1.4.0: each item's origin and, for a well log, each recorded curve with the quantity, status and OSDU LogCurveFamily catalog describe states for it (E210 s0); 1.5.0: an assumed-paths item's row path (assumed_path, only when its depths may be read) and the exact revision shown in its place (superseded_by: a survey or a newer assumed path) (E220 s6)."
     },
     {
       "id": "ophiolite.lineage/1",
@@ -753,6 +753,14 @@
       "description": "What rests on the version a change replaces, as one reader may see it: the results whose head rests on an older version of the item however many recorded steps away (one row per item, with the shortest distance), the outcomes accepted at those heads, and the item's held copies as exchange/holders serves them, with counts of what the reader may open, restricted, complete and the items with no recorded inputs; nothing is invalidated or stored; in $defs the request of changes/affected (head or next), paged (E177 s0)."
     },
     {
+      "id": "ophiolite.data-assets/1",
+      "version": "1.0.0",
+      "lifecycle": "preview",
+      "path": "catalog/v1/data-assets-schema.json",
+      "title": "DataAssets",
+      "description": "A project's data assets as one reader may read them, newest change first: per item its name, type, who changed it last and when (from the version history; a first version from its owner and creation time), or which of these is not recorded; paged by an opaque cursor; in $defs the summary by type with readable wells and wellbores, and the requests of catalog/recent and catalog/summary (E221 s0)."
+    },
+    {
       "id": "ophiolite.well-log-curve/1",
       "version": "1.0.0",
       "lifecycle": "preview",
@@ -815,6 +823,14 @@
       "path": "activity/v1/item-schema.json",
       "title": "ActivityItem",
       "description": "The item one activity or action row acted on, as it was named at the action: its id, its kind as stored for it (or project), its name, the exact version (every kind but project) and, where there is one, the wellbore it is linked to; stored at data.item, or data.detail.item on an action row, never back-filled; shown to a reader of that exact version now, a project item to every reader of the row, a place to readers of the wellbore (adhoc-activity-item-names)."
+    },
+    {
+      "id": "ophiolite.assumed-paths/1",
+      "version": "1.0.0",
+      "lifecycle": "preview",
+      "path": "assets/v1/assumed-paths-schema.json",
+      "title": "AssumedPaths",
+      "description": "The assumed vertical paths of one wells import, by row of its retained copy: each from 0 to the row's mapped total depth with its unit, depth type and reference as given; assumed is true at the top and on every row and every row names its basis (field, column, row); the import and its retained copy as lineage. Never a deviation survey (E220 s6)."
     }
   ],
   "profiles": [
@@ -1075,6 +1091,22 @@
       "description": "A GOCAD ASCII TSurf, PLine or VSet (version 1, one object per file), kept byte for byte; a TSurf lands as one triangulated surface, a PLine as fault sticks when its header states GEOLOGICAL_TYPE fault and as map lines otherwise, a VSet as a point set, each in file order, and the coordinate system, units and positive direction are what its header states.",
       "lifecycle": "preview",
       "path": "profiles/v1/gocad-ascii.json"
+    },
+    {
+      "id": "dlis/1",
+      "kind": "source",
+      "display_name": "DLIS well log file",
+      "description": "A DLIS (RP66 version 1) file, kept byte for byte; one frame of it is read as well log curves, with the index, units and missing samples the file states, where the deployment installs the DLIS reader (E225 s0).",
+      "lifecycle": "preview",
+      "path": "profiles/v1/dlis.json"
+    },
+    {
+      "id": "vds/1",
+      "kind": "source",
+      "display_name": "Seismic volume (OpenVDS)",
+      "description": "An OpenVDS 3D volume (inline, crossline and sample axes, one 32-bit float amplitude channel on a full grid), converted to a SEG-Y volume where the deployment installs the OpenVDS reader; the conversion is recorded with the volume and the VDS file is kept byte for byte beside the SEG-Y (E227 s0).",
+      "lifecycle": "preview",
+      "path": "profiles/v1/vds.json"
     },
     {
       "id": "opendtect-horizon-ascii/1",
@@ -1395,6 +1427,22 @@
       "description": "Every column of a kept table (read or not, with its type), its declarations and the rows of the columns read in file order with each row's own line or sheet row; values as ADR 0020 writes them, a declared missing-value marker kept as a value.",
       "lifecycle": "preview",
       "path": "profiles/v1/table-file.json"
+    },
+    {
+      "id": "assumed-paths/1",
+      "kind": "source",
+      "display_name": "Assumed vertical paths (result)",
+      "description": "The paths a wells import assumed from each row's mapped total depth: vertical from 0 to that depth, stored as given and marked assumed with their basis on every row; never a deviation survey. Written by the import only; no route uploads it.",
+      "lifecycle": "preview",
+      "path": "profiles/v1/assumed-paths.json"
+    },
+    {
+      "id": "ophiolite.assumed-paths/1",
+      "kind": "normalized",
+      "display_name": "Assumed vertical paths",
+      "description": "The assumed vertical paths of one wells import by row of its retained copy, each from 0 to the row's total depth with its unit, depth type and reference as given, marked assumed at the top and on every row with its basis; never a survey.",
+      "lifecycle": "preview",
+      "path": "profiles/v1/assumed-paths-normalized.json"
     }
   ],
   "documents": [
@@ -1445,6 +1493,12 @@
       "kind": "vocabulary",
       "path": "connectors/v1/transfer-codes/1.1.0.json",
       "title": "Transfer codes 1.1.0: the three horizon routes of 1.0.0 unchanged and OpendTect's well log get; receipts of both versions are kept (E184 slice 1)"
+    },
+    {
+      "id": "ophiolite.transfer-codes/1.2.0/1",
+      "kind": "vocabulary",
+      "path": "connectors/v1/transfer-codes/1.2.0.json",
+      "title": "Transfer codes 1.2.0: the routes of 1.1.0 unchanged and, on OpendTect's horizon send, the coordinate system the person stated when the survey's settings name none; receipts of all three versions are kept (h-survey-crs-send)"
     },
     {
       "id": "ophiolite.fixture/scientific/well-curve.json/1",
@@ -1535,6 +1589,24 @@
       "title": "The released scientific asset 1.39.0, as its digests, frozen; never regenerated (E212 s1)"
     },
     {
+      "id": "ophiolite.fixture/frozen/scientific-asset-1.40.0.digest.json/1",
+      "kind": "fixture",
+      "path": "assets/v1/fixtures/frozen/scientific-asset-1.40.0.digest.json",
+      "title": "The released scientific asset 1.40.0, as its digests, frozen; never regenerated (E220 s6)"
+    },
+    {
+      "id": "ophiolite.fixture/frozen/scientific-asset-1.41.0.digest.json/1",
+      "kind": "fixture",
+      "path": "assets/v1/fixtures/frozen/scientific-asset-1.41.0.digest.json",
+      "title": "The released scientific asset 1.41.0, as its digests, frozen; never regenerated (E225 s0)"
+    },
+    {
+      "id": "ophiolite.fixture/frozen/scientific-asset-1.42.0.digest.json/1",
+      "kind": "fixture",
+      "path": "assets/v1/fixtures/frozen/scientific-asset-1.42.0.digest.json",
+      "title": "The released scientific asset 1.42.0, as its digests, frozen; never regenerated (E227 s0)"
+    },
+    {
       "id": "ophiolite.fixture/pre-e1/source.json/1",
       "kind": "fixture",
       "path": "assets/v1/fixtures/frozen/pre-e1/source.json",
@@ -1579,7 +1651,7 @@
       "id": "ophiolite.fixture/entities/entity-assets-wellbore-logs.json/1",
       "kind": "fixture",
       "path": "entities/v1/fixtures/valid/entity-assets-wellbore-logs.json",
-      "title": "A synthetic wellbore's entity-assets page at 1.4.0: uploaded and derived logs with their curves, a tops item without (E210 s0)",
+      "title": "A synthetic wellbore's entity-assets page at 1.5.0: uploaded and derived logs with their curves, a tops item without, an assumed path replaced by a survey (E210 s0, E220 s6)",
       "schema": "ophiolite.entity-assets/1"
     },
     {
@@ -1587,6 +1659,13 @@
       "kind": "fixture",
       "path": "entities/v1/fixtures/frozen/entity-assets-1.3.0.json",
       "title": "An entity-assets 1.3.0 answer copied from the gateway before E210 s0, frozen; never regenerated",
+      "schema": "ophiolite.entity-assets/1"
+    },
+    {
+      "id": "ophiolite.fixture/frozen/entity-assets-1.4.0.json/1",
+      "kind": "fixture",
+      "path": "entities/v1/fixtures/frozen/entity-assets-1.4.0.json",
+      "title": "The entity-assets 1.4.0 valid page as it stood before E220 s6, frozen; never regenerated",
       "schema": "ophiolite.entity-assets/1"
     },
     {
@@ -1662,6 +1741,13 @@
       "kind": "fixture",
       "path": "bundles/v2/fixtures/survey-partial.json",
       "title": "Portable bundle 2.13 manifest fixture: the same survey exported partially as the latest view, four members and two relations (E142 s0)",
+      "schema": "ophiolite.portable-bundle/2"
+    },
+    {
+      "id": "ophiolite.fixture/bundles/manifest-volume-path.json/2",
+      "kind": "fixture",
+      "path": "bundles/v2/fixtures/manifest-volume-path.json",
+      "title": "Portable bundle 2.21 manifest fixture: a synthetic seismic volume with its SEG-Y original at the file bound and a well path given as positions (E211 s3)",
       "schema": "ophiolite.portable-bundle/2"
     },
     {
@@ -1855,6 +1941,18 @@
       "kind": "capability",
       "path": "connectors/v1/capabilities/section-upload.json",
       "title": "Wavelet, rock model and seismic section upload: types, directions, losses and qualification"
+    },
+    {
+      "id": "ophiolite.connector-capability/dlis-upload/1",
+      "kind": "capability",
+      "path": "connectors/v1/capabilities/dlis-upload.json",
+      "title": "DLIS file upload, read where the deployment installs the DLIS reader: types, directions, losses and qualification (E225 s0)"
+    },
+    {
+      "id": "ophiolite.connector-capability/vds-upload/1",
+      "kind": "capability",
+      "path": "connectors/v1/capabilities/vds-upload.json",
+      "title": "OpenVDS volume upload, converted to SEG-Y where the deployment installs the OpenVDS reader: types, directions, losses and qualification (E227 s0)"
     },
     {
       "id": "ophiolite.fixture/assets/mesh.original/1",
@@ -3392,6 +3490,39 @@
       "kind": "fixture",
       "path": "changes/v1/fixtures/invalid/affected-cases.json",
       "title": "Affected answers and requests the schema refuses at their paths, and schema-valid answers the structural rules refuse with their reasons (E177 s0)"
+    },
+    {
+      "id": "ophiolite.fixture/catalog/data-assets-page-1.json/1",
+      "kind": "fixture",
+      "path": "catalog/v1/fixtures/valid/data-assets-page-1.json",
+      "title": "A synthetic project's data assets as a member reads them, first page of three rows newest first, with the cursor of the next (E221 s0)",
+      "schema": "ophiolite.data-assets/1"
+    },
+    {
+      "id": "ophiolite.fixture/catalog/data-assets-page-2.json/1",
+      "kind": "fixture",
+      "path": "catalog/v1/fixtures/valid/data-assets-page-2.json",
+      "title": "The last page: an item with no recorded name and a native item with no recorded author or time, after the dated rows (E221 s0)",
+      "schema": "ophiolite.data-assets/1"
+    },
+    {
+      "id": "ophiolite.fixture/catalog/data-assets-restricted.json/1",
+      "kind": "fixture",
+      "path": "catalog/v1/fixtures/valid/data-assets-restricted.json",
+      "title": "The first page as a member who may not read one log reads it: the log is not a row (E221 s0)",
+      "schema": "ophiolite.data-assets/1"
+    },
+    {
+      "id": "ophiolite.fixture/catalog/data-asset-summary.json/1",
+      "kind": "fixture",
+      "path": "catalog/v1/fixtures/valid/data-asset-summary.json",
+      "title": "The same project counted by type, newest change first, with its readable wells and wellbores; read against $defs/DataAssetSummary by its test (E221 s0)"
+    },
+    {
+      "id": "ophiolite.fixture/catalog/data-assets-cases.json/1",
+      "kind": "fixture",
+      "path": "catalog/v1/fixtures/invalid/data-assets-cases.json",
+      "title": "Data-asset pages, summaries and requests the schema refuses at their paths, and schema-valid answers the rules refuse with their reasons (E221 s0)"
     },
     {
       "id": "ophiolite.fixture/changes/affected-schema-1.0.0.json/1",

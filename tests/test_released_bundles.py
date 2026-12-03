@@ -108,6 +108,19 @@ RELEASED_BUNDLES = {
     '1.19': ('ophiolite/bundle.py', {**LAS_DATA, **STATED_DIGESTS['1.19']}, '1.19.0', 1, 'well-log', 'stated parents', [('synthetic-design', 'r-design-1')]),
     '2.19': ('ophiolite/bundle.py', {**TOPS_DATA, **STATED_DIGESTS['2.19']}, '2.19.0', 1, 'well-tops', 'stated parents',
              [('synthetic-design', 'r-design-1'), ('synthetic-model', 'r-model-2')]),
+    '2.21': ('ophiolite/bundle.py', {'assets/0/data.json': '0a3b8ac57559f0b286a52a753aab35dd621deea55a9536f761d7fbb30d1158f7',
+                                     'assets/0/descriptor.json': '9fc650fa57924691ce148cf81b84762b102eba37d4109f8cbe35013e7d87d5ad',
+                                     'assets/0/original.sgy': 'b42095c0c9aab74a659cfd8e70375a80994b2d24dd7c3b5ed6f10def06bb468e',
+                                     'assets/1/data.json': '05dbfe722974a95588b658b0f8f03f127d0225730b20595eaa54a92a3d964ed4',
+                                     'assets/1/descriptor.json': '892f08ad6ef263e04a3f991c77f0eb0d9576016a56c87ec386cc7da3d6b7e50c',
+                                     'assets/1/original.csv': '6eb011569f7c4dc996b5d60ea96f724d60e575a3238b237f420c35a64c29af6b',
+                                     'manifest.json': 'ea7e94bbc34e0b989b932f1c85a77595787720313328f6c2aebe994f2e7c07dc'},
+             '2.21.0', 2, 'seismic-volume', 'volume and path', (('time', 5136), {'md': 400.5, 'x': 1003.25, 'y': 2010.5, 'tvdss': 300.25})),
+    '2.22': ('ophiolite/bundle.py', {'assets/0/curve-B3.json': 'a668cabd3d200f7a22ff4e62abea3fffdc9d1dd9de7018119e4c6a201ae5bd79',
+                                     'assets/0/descriptor-B3.json': '4c26c944a97e547686ef3e937e964a9443497d6a866bceccb589c80ac16202ad',
+                                     'assets/0/original.dlis': '78e8c05bf1c0eb1a2cf940463c204067e0fba5af2ed8d8fd8f5db6ccdb50c5ac',
+                                     'manifest.json': '62b7227cbed13d3072953e6f3640e11034f8444fd10a1ea59b5c0a8f8d2a0247'},
+             '2.22.0', 1, 'dlis-well-log', 'dlis frame', ('10B', 'LF1', 'dlis/1', 3.0, 3800.0)),  # E225 s0 C4
 }
 
 
@@ -133,6 +146,8 @@ FEATURES = {  # feature key -> the one read of the opened bundle that yields its
     'wells table': lambda b: ([w['well_id'] for w in b.assets[0].data.wells], [c['name'] for c in b.assets[0].data.source_schema]),
     'sender': lambda b: (b.assets[0].sender['state'], (b.assets[0].sender['client'] or {}).get('product'), (b.assets[0].sender['host'] or {}).get('name')),
     'stated parents': lambda b: [(p['key'], p['revision']) for p in b.assets[0].stated_parents],
+    'volume and path': lambda b: ((b.assets[0].data.context['z_domain'], len(b.assets[0].original)), b.assets[1].data.stations[2]),
+    'dlis frame': lambda b: (*bundle.dlis_frame(b.assets[0]), b.assets[0].entry['profile'], b.assets[0].curves['B3'].values[100], b.assets[0].curves['B3'].axis[100]),
 }
 
 
@@ -172,4 +187,4 @@ def reachable_versions():
 
 def test_the_bundle_list_is_every_version_the_writer_emits():
     assert reachable_versions() == set(RELEASED_BUNDLES)
-    assert set(RELEASED_BUNDLES) == {'1.0', '1.1', '1.10', '1.18', '1.19'} | {'2.%d' % m for m in range(12)} | {'2.17', '2.18', '2.19'}  # R2: 15 versions; E162 s2a: 2.17; E182 s2b: 1.18, 2.18; E192 s1: 1.19, 2.19
+    assert set(RELEASED_BUNDLES) == {'1.0', '1.1', '1.10', '1.18', '1.19'} | {'2.%d' % m for m in range(12)} | {'2.17', '2.18', '2.19', '2.21', '2.22'}  # R2: 15 versions; E162 s2a: 2.17; E182 s2b: 1.18, 2.18; E192 s1: 1.19, 2.19; E211 s3: 2.21; E225 s0: 2.22

@@ -1,0 +1,40 @@
+{
+  "about": "E231 s0: project addresses counted by hand. A valid case gives the server, project and organization, the canonical form, and the saved sign-in's file name: sha256 of server NUL project, worked out with printf and sha256sum, never with the SDK. Each invalid case breaks one rule and is refused with the sentence given.",
+  "valid": [
+    {"address": "https://workspace.example/org/acme/projects/north-sea", "url": "https://workspace.example", "project": "north-sea", "organization": "acme",
+     "canonical": "https://workspace.example/org/acme/projects/north-sea", "file": "8760bb578ffa5ab13f0cded9c02f3b7a913af03489e7f5998ca9e0017f1acce2.json"},
+    {"address": "https://workspace.example/project/north-sea", "url": "https://workspace.example", "project": "north-sea", "organization": null,
+     "canonical": "https://workspace.example/project/north-sea", "file": "8760bb578ffa5ab13f0cded9c02f3b7a913af03489e7f5998ca9e0017f1acce2.json"},
+    {"address": "https://workspace.example/org/acme/projects/north-sea/data?view=map#top", "url": "https://workspace.example", "project": "north-sea", "organization": "acme",
+     "canonical": "https://workspace.example/org/acme/projects/north-sea", "file": "8760bb578ffa5ab13f0cded9c02f3b7a913af03489e7f5998ca9e0017f1acce2.json"},
+    {"address": "  https://workspace.example/project/north-sea\n", "url": "https://workspace.example", "project": "north-sea", "organization": null,
+     "canonical": "https://workspace.example/project/north-sea", "file": "8760bb578ffa5ab13f0cded9c02f3b7a913af03489e7f5998ca9e0017f1acce2.json"},
+    {"address": "https://workspace.example/project/%C3%A9tude", "url": "https://workspace.example", "project": "étude", "organization": null,
+     "canonical": "https://workspace.example/project/%C3%A9tude", "file": "1634d16ba2831bc70f3c6d96c7ef2e89bb8fc3e1f4636b41614c5bab26780935.json"},
+    {"address": "https://workspace.example/project/%252F", "url": "https://workspace.example", "project": "%2F", "organization": null,
+     "canonical": "https://workspace.example/project/%252F", "file": "e361389056c9c11932eb80bbc2b3bf70192d2441ab55cb892a321ececb626e25.json"},
+    {"address": "https://workspace.example/org/%C3%A9quipe/projects/p", "url": "https://workspace.example", "project": "p", "organization": "équipe",
+     "canonical": "https://workspace.example/org/%C3%A9quipe/projects/p", "file": "412a738e59ca4030fa83f77e55bd8a079514d6b994ab732777308f9e8776992e.json"},
+    {"address": "http://127.0.0.1:8765/project/p", "url": "http://127.0.0.1:8765", "project": "p", "organization": null,
+     "canonical": "http://127.0.0.1:8765/project/p", "file": "d3576ee276180d58fe91d2884b8c08bb87e2f58ab056b41ef39d1df0eaa2a3af.json"},
+    {"address": "http://[::1]:8765/project/p", "url": "http://[::1]:8765", "project": "p", "organization": null,
+     "canonical": "http://[::1]:8765/project/p", "file": "b83ccb71fe31a0d0151b1344aa0877d9e0d906d2844df532295593ab0c5d10e2.json"},
+    {"address": "HTTPS://Workspace.Example:443/project/north-sea", "url": "HTTPS://Workspace.Example:443", "project": "north-sea", "organization": null,
+     "canonical": "HTTPS://Workspace.Example:443/project/north-sea", "file": "8e9c08404d2caca136bf1bf8ccd07ec4c5c8a89522d443c946745b6e18da677b.json"}
+  ],
+  "invalid": [
+    {"address": "http://workspace.example/project/north-sea", "breaks": "http off loopback", "sentence": "Use HTTPS or a loopback origin without credentials or a path."},
+    {"address": "https://person@workspace.example/project/north-sea", "breaks": "user information", "sentence": "Use HTTPS or a loopback origin without credentials or a path."},
+    {"address": "https://workspace.example:99999/project/north-sea", "breaks": "port out of range", "sentence": "That is not a project address."},
+    {"address": "https://workspace.example:x/project/north-sea", "breaks": "port not a number", "sentence": "That is not a project address."},
+    {"address": "https://workspace.example/org/acme/projects/", "breaks": "no project", "sentence": "That is not a project address."},
+    {"address": "https://workspace.example/project/..", "breaks": "dot-dot project", "sentence": "That is not a project address."},
+    {"address": "https://workspace.example/project/%2F", "breaks": "slash in the project", "sentence": "That is not a project address."},
+    {"address": "https://workspace.example/project/north%20sea", "breaks": "encoded white space", "sentence": "That is not a project address."},
+    {"address": "https://workspace.example/project/%G1", "breaks": "bad escape", "sentence": "That is not a project address."},
+    {"address": "https://workspace.example/project/%FF", "breaks": "not UTF-8", "sentence": "That is not a project address."},
+    {"address": "https://workspace.example", "breaks": "bare origin", "sentence": "That is not a project address."},
+    {"address": "https://workspace.example/projects/north-sea", "breaks": "projects without org", "sentence": "That is not a project address."},
+    {"address": "https://workspace.example/project/north sea", "breaks": "inner white space", "sentence": "That is not a project address."}
+  ]
+}

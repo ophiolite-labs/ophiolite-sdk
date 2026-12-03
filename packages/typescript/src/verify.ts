@@ -83,8 +83,11 @@ function marker(value: string): number {
 function reference(value: Reference | null): void {
   if (value !== null) requireValue(Object.hasOwn(profiles, value.profile), "Reference profile is not registered.");
 }
+// E225 s0: a DLIS frame's curve context states its index kind and has no missing-value marker (invariants.py `dlis`)
+function dlis(value: object): boolean { return "index_kind" in value && !("missing_value_marker" in value); }
 function context(value: ScientificContext): void {
-  marker(value.missing_value_marker);
+  requireValue((value.missing_value_marker == null) !== (value.index_kind == null), "A curve states a missing-value marker or an index kind, exactly one of the two.");
+  if (value.index_kind == null) marker(value.missing_value_marker as string);
   for (const label of ["unit", "axis_unit"] as const) requireValue(value[`${label}_status`] === (value[label].trim() ? "declared" : "unknown"));
   requireValue(value.missing_count <= value.sample_count);
   requireValue(!value.axis_duplicates || value.axis_order === "unordered");
@@ -143,8 +146,10 @@ export function validateDescriptor(value: unknown): ScientificAsset {
 export function validateCurve(value: unknown): ApplicationCurve {
   validateSchema(value, schemas["ophiolite.application-curve/1"]);
   const curve = value as ApplicationCurve;
-  reference(curve.source); const sentinel = marker(curve.context.missing_value_marker);
+  reference(curve.source);
   requireValue(curve.axis.length === curve.values.length && curve.curve !== curve.context.depth_index);
+  if (dlis(curve.context) || !("missing_value_marker" in curve.context)) return curve;  // E225 s0: a missing DLIS sample is null
+  const sentinel = marker(curve.context.missing_value_marker);
   requireValue(!curve.axis.includes(sentinel) && !curve.values.includes(sentinel));
   return curve;
 }
@@ -169,7 +174,7 @@ export async function verifyPair(descriptor: unknown, raw: Uint8Array): Promise<
   const axis = curve.axis;
   const pairs = axis.slice(1).map((v, i) => [axis[i], v]);
   const order = !pairs.length ? "insufficient" : pairs.every(([a,b]) => a < b) ? "increasing" : pairs.every(([a,b]) => a > b) ? "decreasing" : "unordered";
-  const facts = { curve: curve.curve, unit: curve.unit, unit_status: curve.unit.trim() ? "declared" : "unknown", axis_unit: curve.context.depth_unit, axis_unit_status: curve.context.depth_unit.trim() ? "declared" : "unknown", depth_reference: curve.context.depth_reference, sample_count: axis.length, missing_count: curve.values.filter(x => x === null).length, missing_value_marker: curve.context.missing_value_marker, axis_order: order, axis_duplicates: new Set(axis).size !== axis.length };
+  const facts = { curve: curve.curve, unit: curve.unit, unit_status: curve.unit.trim() ? "declared" : "unknown", axis_unit: curve.context.depth_unit, axis_unit_status: curve.context.depth_unit.trim() ? "declared" : "unknown", depth_reference: curve.context.depth_reference, sample_count: axis.length, missing_count: curve.values.filter(x => x === null).length, ...("missing_value_marker" in curve.context ? { missing_value_marker: curve.context.missing_value_marker } : { index_kind: curve.context.index_kind }), axis_order: order, axis_duplicates: new Set(axis).size !== axis.length };
   requireValue(selected(asset.scientific, facts, Object.keys(facts)) && selected(asset.interpretation, curve.interpretation, interpretationKeys));
   return { descriptor: asset, curve };
 }

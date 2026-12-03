@@ -96,7 +96,9 @@ def test_the_check_help_is_unchanged(monkeypatch):
                                              '  --configuration CONFIGURATION\n  --credentials CREDENTIALS\n'
                                              '  --work WORK           The folder that remembers what you hold (default .ophiolite-held)\n'
                                              '  --name NAME           The item by the name it is called (only this item)\n'
-                                             "  --type TYPE           With --name: the item's type, such as horizon or 'well log'\n")  # E173 s1 C3
+                                             "  --type TYPE           With --name: the item's type, such as horizon or 'well log'\n"  # E173 s1 C3
+                                             "  --address ADDRESS     The project's address, copied from Connect in the Workspace, instead of\n"
+                                             '                        configuration.json\n')  # E231 s0
 
 
 def test_checks_help_lists_its_verbs_and_the_publishers_three():

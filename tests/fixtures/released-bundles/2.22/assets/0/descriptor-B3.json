@@ -1,0 +1,89 @@
+{
+  "schema": "ophiolite.scientific-asset/1",
+  "asset_id": "dlis-log",
+  "revision": "78e8c05bf1c0eb1a2cf940463c204067e0fba5af2ed8d8fd8f5db6ccdb50c5ac",
+  "project_id": "synthetic-project",
+  "authority": "synthetic-file",
+  "origin": "source-reference",
+  "custodian": null,
+  "source_reference": {
+    "authority": "synthetic-file",
+    "key": "dlis-10b",
+    "revision": "78e8c05bf1c0eb1a2cf940463c204067e0fba5af2ed8d8fd8f5db6ccdb50c5ac",
+    "profile": "dlis/1"
+  },
+  "profile": "dlis/1",
+  "scientific": {
+    "curve": "B3",
+    "unit": "m",
+    "unit_status": "declared",
+    "axis_unit": "0.1 in",
+    "axis_unit_status": "declared",
+    "depth_reference": "DF",
+    "sample_count": 138,
+    "axis_order": "decreasing",
+    "axis_duplicates": false,
+    "missing_count": 0,
+    "index_kind": "depth"
+  },
+  "interpretation": {
+    "reader": "asset_connectors.dlis_reader/1",
+    "mapping": "application-curve/1",
+    "parsing_policy": "dlis-frame/1",
+    "null_policy": "NaN in the frame is a missing value (null); nothing is filled in",
+    "dlisio_version": "1.0.5",
+    "frame": "10B",
+    "logical_file": "LF1"
+  },
+  "interpretation_evidence": "live",
+  "recorded_interpretation": null,
+  "representations": [
+    {
+      "id": "artifact",
+      "kind": "original",
+      "media_type": "application/octet-stream",
+      "profile": "dlis/1",
+      "bytes": 9432,
+      "sha256": "78e8c05bf1c0eb1a2cf940463c204067e0fba5af2ed8d8fd8f5db6ccdb50c5ac",
+      "available": true,
+      "losses": []
+    },
+    {
+      "id": "curve:B3",
+      "kind": "normalized",
+      "media_type": "application/json",
+      "profile": "ophiolite.application-curve/1",
+      "bytes": 2356,
+      "sha256": "a668cabd3d200f7a22ff4e62abea3fffdc9d1dd9de7018119e4c6a201ae5bd79",
+      "available": true,
+      "losses": [
+        "DLIS records beyond the frame's index and scalar channels are kept only in the exact original"
+      ]
+    }
+  ],
+  "retention": {
+    "mode": "upstream-only",
+    "policy": "upstream current bytes only",
+    "historical_reads": "not-guaranteed"
+  },
+  "parents": [],
+  "provenance": {
+    "evidence": "source-declared",
+    "method": null,
+    "code_reference": null,
+    "environment_reference": null,
+    "omissions": [
+      "Synthetic offline fixture, not a server publication"
+    ]
+  },
+  "supported_operations": [
+    "read",
+    "export",
+    "use-as-input"
+  ],
+  "authorization": {
+    "status": "not-evaluated"
+  },
+  "osdu_kind": "osdu:wks:work-product-component--WellLog:1.5.0",
+  "osdu_kind_reason": null
+}

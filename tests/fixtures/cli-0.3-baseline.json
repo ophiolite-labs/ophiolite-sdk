@@ -695,7 +695,7 @@
      "choices": null,
      "default": "PosixPath('configuration.json')",
      "dest": "configuration",
-     "exclusive": null,
+     "exclusive": 0,
      "nargs": null,
      "options": [
       "--configuration"
@@ -754,10 +754,24 @@
      ],
      "required": false,
      "type": null
+    },
+    {
+     "action": "_StoreAction",
+     "choices": null,
+     "default": "None",
+     "dest": "address",
+     "exclusive": 0,
+     "nargs": null,
+     "options": [
+      "--address"
+     ],
+     "required": false,
+     "type": null
     }
    ],
    "argv": [],
    "namespace": {
+    "address": null,
     "command": "check",
     "configuration": "configuration.json",
     "credentials": null,
@@ -2750,7 +2764,7 @@
      "choices": null,
      "default": "PosixPath('configuration.json')",
      "dest": "configuration",
-     "exclusive": null,
+     "exclusive": 2,
      "nargs": null,
      "options": [
       "--configuration"
@@ -2887,6 +2901,19 @@
      ],
      "required": false,
      "type": null
+    },
+    {
+     "action": "_StoreAction",
+     "choices": null,
+     "default": "None",
+     "dest": "address",
+     "exclusive": 2,
+     "nargs": null,
+     "options": [
+      "--address"
+     ],
+     "required": false,
+     "type": null
     }
    ],
    "argv": [
@@ -2896,6 +2923,7 @@
     "x"
    ],
    "namespace": {
+    "address": null,
     "command": "get",
     "configuration": "configuration.json",
     "credentials": null,
@@ -3739,7 +3767,7 @@
      "choices": null,
      "default": "PosixPath('configuration.json')",
      "dest": "configuration",
-     "exclusive": null,
+     "exclusive": 0,
      "nargs": null,
      "options": [
       "--configuration"
@@ -3824,10 +3852,24 @@
      ],
      "required": false,
      "type": null
+    },
+    {
+     "action": "_StoreAction",
+     "choices": null,
+     "default": "None",
+     "dest": "address",
+     "exclusive": 0,
+     "nargs": null,
+     "options": [
+      "--address"
+     ],
+     "required": false,
+     "type": null
     }
    ],
    "argv": [],
    "namespace": {
+    "address": null,
     "command": "login",
     "configuration": "configuration.json",
     "credentials": null,
@@ -8375,7 +8417,7 @@
      "choices": null,
      "default": "PosixPath('configuration.json')",
      "dest": "configuration",
-     "exclusive": null,
+     "exclusive": 0,
      "nargs": null,
      "options": [
       "--configuration"
@@ -8531,6 +8573,19 @@
      ],
      "required": false,
      "type": "_exact_version"
+    },
+    {
+     "action": "_StoreAction",
+     "choices": null,
+     "default": "None",
+     "dest": "address",
+     "exclusive": 0,
+     "nargs": null,
+     "options": [
+      "--address"
+     ],
+     "required": false,
+     "type": null
     }
    ],
    "argv": [
@@ -8545,6 +8600,7 @@
     "x"
    ],
    "namespace": {
+    "address": null,
     "based_on": [
      "x"
     ],

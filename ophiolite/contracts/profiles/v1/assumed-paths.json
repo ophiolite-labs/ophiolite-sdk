@@ -1,0 +1,35 @@
+{
+  "schema": "ophiolite.contract-profile/1",
+  "id": "assumed-paths/1",
+  "kind": "source",
+  "lifecycle": "preview",
+  "display_name": "Assumed vertical paths (result)",
+  "description": "The paths a wells import assumed from each row's mapped total depth: vertical from 0 to that depth, stored as given and marked assumed with their basis on every row; never a deviation survey. Written by the import only; no route uploads it.",
+  "serves": [
+    "ophiolite.scientific-asset/1"
+  ],
+  "connector": {
+    "scientific_profile": "ophiolite.assumed-paths/1",
+    "source_schema": "JSON/assumed-paths/1",
+    "mapping_version": "assumed-paths/1",
+    "history": "retained-exact-read"
+  },
+  "role": "artifact",
+  "media_types": [
+    "application/json"
+  ],
+  "normalized_profile": "ophiolite.assumed-paths/1",
+  "context_schema": "ophiolite.assumed-paths/1",
+  "representation_rules": {
+    "artifact_kind_by_origin": {
+      "source-reference": "original",
+      "retained-capture": "original",
+      "managed-derived": "derived-artifact"
+    },
+    "normalized": 1,
+    "total": 2
+  },
+  "table_target": {
+    "none": "not-a-table"
+  }
+}

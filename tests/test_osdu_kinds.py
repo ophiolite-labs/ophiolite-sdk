@@ -14,7 +14,7 @@ from ophiolite import cli, osdu
 
 WELL_LOG = 'osdu:wks:work-product-component--WellLog:1.5.0'
 FILE_ROWS = json.loads(osdu.MATRIX.read_text(encoding='utf-8'))['rows']  # the oracle is the file, not a typed count
-WELL_LOGS = ['las2/1', 'wavelet-text/1', 'time-depth-csv/1', 'ophiolite.table-target/time-depth/1']
+WELL_LOGS = ['las2/1', 'wavelet-text/1', 'time-depth-csv/1', 'dlis/1', 'ophiolite.table-target/time-depth/1']  # E225 s0: dlis/1
 REASON = next(r['none'] for r in FILE_ROWS if r['profile'] == 'points-csv/1')
 
 

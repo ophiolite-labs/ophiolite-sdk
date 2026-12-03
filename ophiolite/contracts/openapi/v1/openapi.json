@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "description": "One public API for every project operation. Four credential kinds reach it: the browser session (opaque HttpOnly cookie plus the X-CSRF-Token proof and, on non-GET requests, the exact Origin), a project-scoped delegate lasting at most five minutes (Bearer oph_api_..., parent session and current native permissions remain mandatory), a project access key or a service account's key (Bearer oph_key_..., one project, read or read and write, never compute; every request re-checks the key and its owner's current access, so it needs no browser session and nothing to refresh), and a browser-approved provider grant (Bearer provider token plus X-Ophiolite-Application-Grant; capability 1: the scientific read resources and the applications route within its read/write scopes; capability 3 adds reading wells, wellbores and lineage and the LAS upload routes). A request that carries an Authorization header is a machine request and is refused with MACHINE_AUTH_REQUIRED when a cookie or Origin travels with it. Scope and capability are ceilings; every operation runs the same native permission checks whoever calls it. Each operation states its stability in x-ophiolite-stability: a supported operation changes only additively or by a transition with a deprecation and a sunset (/api/v1/contracts/docs/api-versioning.md); a pilot operation is tested and documented but is not yet a supported, unattended service contract.",
     "x-ophiolite-contracts": {
-      "registry_version": "1.158.0",
+      "registry_version": "1.165.0",
       "index": "/api/v1/contracts",
       "served_profiles": [
         "las2/1",
@@ -21,6 +21,8 @@
         "petrel-faultsticks/1",
         "petrel-well-tops/1",
         "gocad-ascii/1",
+        "dlis/1",
+        "vds/1",
         "opendtect-horizon-ascii/1",
         "opendtect-faultsticks/1",
         "segy/1",
@@ -43,7 +45,8 @@
         "geojson/1",
         "table-csv/1",
         "table-excel/1",
-        "table-parquet/1"
+        "table-parquet/1",
+        "assumed-paths/1"
       ]
     },
     "x-ophiolite-capabilities": {
@@ -4311,6 +4314,174 @@
                   "purpose"
                 ],
                 "title": "TrajectoriesRequest",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "x-ophiolite-stability": "pilot"
+      }
+    },
+    "/api/v1/projects/{project}/activity/usage-daily": {
+      "post": {
+        "summary": "E224: this project's use, counted per day (project administrators only), oldest first",
+        "description": "Scope read; accepted principals: session, delegate; project extractor top.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "x-ophiolite-scope": "read",
+        "x-ophiolite-principals": [
+          "delegate",
+          "session"
+        ],
+        "x-ophiolite-agent": {
+          "reach": "tool",
+          "admitted": "never",
+          "policy": false
+        },
+        "responses": {
+          "200": {
+            "description": "Operation result",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This request's id; every response carries it, and an error body repeats it as request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "schema": {
+                      "const": "ophiolite.usage-daily/1",
+                      "title": "Schema",
+                      "type": "string"
+                    },
+                    "project_id": {
+                      "title": "Project Id",
+                      "type": "string"
+                    },
+                    "recording": {
+                      "description": "False while this gateway does not keep the usage record; then no day is listed.",
+                      "title": "Recording",
+                      "type": "boolean"
+                    },
+                    "through": {
+                      "description": "The read time (UTC, ISO 8601).",
+                      "title": "Through",
+                      "type": "string"
+                    },
+                    "days": {
+                      "description": "Oldest first; a day with no row had nothing counted and is absent.",
+                      "items": {
+                        "$ref": "#/components/schemas/UsageDay"
+                      },
+                      "title": "Days",
+                      "type": "array"
+                    },
+                    "policies": {
+                      "items": {
+                        "$ref": "#/components/schemas/UsagePolicy"
+                      },
+                      "title": "Policies",
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "schema",
+                    "project_id",
+                    "recording",
+                    "through",
+                    "days",
+                    "policies"
+                  ],
+                  "title": "UsageDaily",
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Refusal400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Refusal401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Refusal403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Refusal404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Refusal409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Refusal410"
+          },
+          "413": {
+            "$ref": "#/components/responses/Refusal413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Refusal422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Refusal428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Refusal429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Refusal500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Refusal503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "E224 s0: the last DAYS days (UTC) of one project's use, counted (its administrators only).",
+                "properties": {
+                  "project_id": {
+                    "maxLength": 160,
+                    "minLength": 1,
+                    "title": "Project Id",
+                    "type": "string"
+                  },
+                  "days": {
+                    "default": 30,
+                    "description": "How many days back, today included.",
+                    "maximum": 90,
+                    "minimum": 1,
+                    "title": "Days",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "title": "UsageDailyRequest",
                 "type": "object"
               }
             }
@@ -18236,6 +18407,201 @@
         "x-ophiolite-stability": "pilot"
       }
     },
+    "/api/v1/projects/{project}/catalog/recent": {
+      "post": {
+        "summary": "E221: the data assets you may read, newest change first, with who changed each and when (follow `next` as `cursor`)",
+        "description": "Scope read; accepted principals: session, delegate, grant, agent; project extractor top.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "x-ophiolite-scope": "read",
+        "x-ophiolite-principals": [
+          "agent",
+          "delegate",
+          "grant",
+          "session"
+        ],
+        "x-ophiolite-agent": {
+          "reach": "tool",
+          "admitted": "never",
+          "policy": false
+        },
+        "responses": {
+          "200": {
+            "description": "Operation result",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This request's id; every response carries it, and an error body repeats it as request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-ophiolite": {
+                    "id": "ophiolite.data-assets/1",
+                    "version": "1.0.0",
+                    "lifecycle": "preview"
+                  },
+                  "additionalProperties": false,
+                  "properties": {
+                    "project": {
+                      "maxLength": 512,
+                      "minLength": 1,
+                      "title": "Project",
+                      "type": "string"
+                    },
+                    "as_of": {
+                      "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$",
+                      "title": "As Of",
+                      "type": "string"
+                    },
+                    "rows": {
+                      "items": {
+                        "$ref": "#/components/schemas/DataAssetRow"
+                      },
+                      "maxItems": 100,
+                      "title": "Rows",
+                      "type": "array"
+                    },
+                    "next": {
+                      "anyOf": [
+                        {
+                          "maxLength": 1024,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Next"
+                    },
+                    "display": {
+                      "$ref": "#/components/schemas/DataAssetDisplay"
+                    }
+                  },
+                  "required": [
+                    "project",
+                    "as_of",
+                    "rows",
+                    "next",
+                    "display"
+                  ],
+                  "title": "DataAssets",
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Refusal400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Refusal401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Refusal403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Refusal404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Refusal409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Refusal410"
+          },
+          "413": {
+            "$ref": "#/components/responses/Refusal413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Refusal422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Refusal428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Refusal429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Refusal500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Refusal503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "The body of `catalog/recent`: the project and a page.",
+                "properties": {
+                  "project_id": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "title": "Project Id",
+                    "type": "string"
+                  },
+                  "limit": {
+                    "default": 20,
+                    "maximum": 100,
+                    "minimum": 1,
+                    "title": "Limit",
+                    "type": "integer"
+                  },
+                  "cursor": {
+                    "anyOf": [
+                      {
+                        "maxLength": 1024,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Cursor"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "title": "DataAssetsRequest",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "x-ophiolite-stability": "pilot"
+      }
+    },
     "/api/v1/projects/{project}/catalog/snapshot": {
       "post": {
         "summary": "The stored external snapshot of an exact revision",
@@ -18577,6 +18943,173 @@
                   }
                 },
                 "title": "Native_arraybridge_v1_AssetRead",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "x-ophiolite-stability": "pilot"
+      }
+    },
+    "/api/v1/projects/{project}/catalog/summary": {
+      "post": {
+        "summary": "E221: the data assets you may read, counted by profile with the newest change of each, and the wells and wellbores you may read",
+        "description": "Scope read; accepted principals: session, delegate, grant, agent; project extractor top.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "x-ophiolite-scope": "read",
+        "x-ophiolite-principals": [
+          "agent",
+          "delegate",
+          "grant",
+          "session"
+        ],
+        "x-ophiolite-agent": {
+          "reach": "tool",
+          "admitted": "never",
+          "policy": false
+        },
+        "responses": {
+          "200": {
+            "description": "Operation result",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This request's id; every response carries it, and an error body repeats it as request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "description": "A project's items counted by profile, newest change first, and the wells and wellbores the reader may read.",
+                  "properties": {
+                    "project": {
+                      "maxLength": 512,
+                      "minLength": 1,
+                      "title": "Project",
+                      "type": "string"
+                    },
+                    "as_of": {
+                      "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$",
+                      "title": "As Of",
+                      "type": "string"
+                    },
+                    "profiles": {
+                      "items": {
+                        "$ref": "#/components/schemas/DataAssetProfile"
+                      },
+                      "title": "Profiles",
+                      "type": "array"
+                    },
+                    "wells": {
+                      "minimum": 0,
+                      "title": "Wells",
+                      "type": "integer"
+                    },
+                    "wellbores": {
+                      "minimum": 0,
+                      "title": "Wellbores",
+                      "type": "integer"
+                    },
+                    "display": {
+                      "$ref": "#/components/schemas/DataAssetDisplay"
+                    }
+                  },
+                  "required": [
+                    "project",
+                    "as_of",
+                    "profiles",
+                    "wells",
+                    "wellbores",
+                    "display"
+                  ],
+                  "title": "DataAssetSummary",
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Refusal400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Refusal401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Refusal403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Refusal404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Refusal409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Refusal410"
+          },
+          "413": {
+            "$ref": "#/components/responses/Refusal413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Refusal422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Refusal428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Refusal429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Refusal500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Refusal503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "The body of `catalog/summary`: the project.",
+                "properties": {
+                  "project_id": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "title": "Project Id",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "title": "DataAssetSummaryRequest",
                 "type": "object"
               }
             }
@@ -31503,7 +32036,7 @@
                 "schema": {
                   "x-ophiolite": {
                     "id": "ophiolite.entity-assets/1",
-                    "version": "1.4.0",
+                    "version": "1.5.0",
                     "lifecycle": "preview"
                   },
                   "additionalProperties": false,
@@ -33470,6 +34003,27 @@
                       "default": null,
                       "description": "With crs or bbox: wells whose stored CRS could not be converted (listed without coordinates, or left out of a bbox)",
                       "title": "Untransformed"
+                    },
+                    "public_sources": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": {
+                            "$ref": "#/components/schemas/PublicSources"
+                          },
+                          "maxProperties": 100,
+                          "propertyNames": {
+                            "maxLength": 160,
+                            "minLength": 1
+                          },
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "The public datasets the rows that located a listed well record, by that well's entity_id: the records of its location's exact source revision. Absent when no listed well has one, and for a Python SDK up to 2026.11.19.",
+                      "title": "Public Sources"
                     }
                   },
                   "required": [
@@ -38433,7 +38987,9 @@
                       "segy-line/1",
                       "segy/2",
                       "segy/3",
-                      "gocad-ascii/1"
+                      "gocad-ascii/1",
+                      "dlis/1",
+                      "vds/1"
                     ],
                     "title": "Profile",
                     "type": "string"
@@ -41667,7 +42223,9 @@
                       "segy-line/1",
                       "segy/2",
                       "segy/3",
-                      "gocad-ascii/1"
+                      "gocad-ascii/1",
+                      "dlis/1",
+                      "vds/1"
                     ],
                     "title": "Profile",
                     "type": "string"
@@ -59815,6 +60373,17 @@
                       ],
                       "default": null,
                       "title": "Periods"
+                    },
+                    "key_calls": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/UsageKeyCalls"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null
                     }
                   },
                   "required": [
@@ -74885,7 +75454,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": false,
-                  "description": "releases/download.",
+                  "description": "releases/download. E212 s1b: `public_sources`, one entry per manifest asset in order, names the public datasets\neach kept asset's exact revision records (absent when none does, and for a Python SDK up to 2026.11.19).",
                   "properties": {
                     "filename": {
                       "title": "Filename",
@@ -74894,6 +75463,30 @@
                     "payload_base64": {
                       "title": "Payload Base64",
                       "type": "string"
+                    },
+                    "public_sources": {
+                      "anyOf": [
+                        {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/components/schemas/PublicSources"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "maxItems": 128,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Public Sources"
                     }
                   },
                   "required": [
@@ -75131,7 +75724,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": false,
-                  "description": "releases/download-snapshot.",
+                  "description": "releases/download-snapshot. E212 s1b: `public_sources` as releases/download.",
                   "properties": {
                     "filename": {
                       "title": "Filename",
@@ -75140,6 +75733,30 @@
                     "payload_base64": {
                       "title": "Payload Base64",
                       "type": "string"
+                    },
+                    "public_sources": {
+                      "anyOf": [
+                        {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/components/schemas/PublicSources"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "maxItems": 128,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Public Sources"
                     }
                   },
                   "required": [
@@ -121921,7 +122538,7 @@
                 "schema": {
                   "x-ophiolite": {
                     "id": "ophiolite.scientific-asset/1",
-                    "version": "1.40.0",
+                    "version": "1.43.0",
                     "lifecycle": "preview"
                   },
                   "additionalProperties": false,
@@ -125474,6 +126091,160 @@
                                         }
                                       ],
                                       "default": null
+                                    },
+                                    "converted_by": {
+                                      "anyOf": [
+                                        {
+                                          "additionalProperties": false,
+                                          "description": "1.43.0 (E227 s0): the deployment converted this file from `original` with an installed library (DD1). The\noriginal is kept beside the file (`kept` is its digest); `channel` is the channel read by its own name, `not_read`\nthe channels left, `stated` what the original states (CRS text, axis names and units, its input file name, the\nsurvey unit), verbatim and bounded.",
+                                          "properties": {
+                                            "reader": {
+                                              "const": "asset_connectors.openvds_reader/1",
+                                              "title": "Reader",
+                                              "type": "string"
+                                            },
+                                            "library": {
+                                              "additionalProperties": false,
+                                              "description": "1.43.0 (E227 s0): the library a deployment installed that read the original, as it reports its own version.",
+                                              "properties": {
+                                                "name": {
+                                                  "const": "openvds",
+                                                  "title": "Name",
+                                                  "type": "string"
+                                                },
+                                                "version": {
+                                                  "maxLength": 40,
+                                                  "minLength": 1,
+                                                  "title": "Version",
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "name",
+                                                "version"
+                                              ],
+                                              "title": "ConvertedLibrary",
+                                              "type": "object"
+                                            },
+                                            "original": {
+                                              "additionalProperties": false,
+                                              "description": "E107a: the file a read procedure read on the person's computer (its name, size and digest; the bytes are not kept\nunless the person kept them).",
+                                              "properties": {
+                                                "name": {
+                                                  "maxLength": 512,
+                                                  "minLength": 1,
+                                                  "title": "Name",
+                                                  "type": "string"
+                                                },
+                                                "bytes": {
+                                                  "minimum": 1,
+                                                  "title": "Bytes",
+                                                  "type": "integer"
+                                                },
+                                                "sha256": {
+                                                  "pattern": "^[0-9a-f]{64}$",
+                                                  "title": "Sha256",
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "name",
+                                                "bytes",
+                                                "sha256"
+                                              ],
+                                              "title": "ReadOriginal",
+                                              "type": "object"
+                                            },
+                                            "kept": {
+                                              "pattern": "^[0-9a-f]{64}$",
+                                              "title": "Kept",
+                                              "type": "string"
+                                            },
+                                            "compression": {
+                                              "additionalProperties": false,
+                                              "description": "1.43.0 (E227 s0): how the original stored its samples. `lossy` is true exactly for the two lossy wavelet methods;\n`tolerance` is the file's stated tolerance, or null.",
+                                              "properties": {
+                                                "method": {
+                                                  "enum": [
+                                                    "None",
+                                                    "RLE",
+                                                    "Zip",
+                                                    "WaveletLossless",
+                                                    "WaveletNormalizeBlockLossless",
+                                                    "Wavelet",
+                                                    "WaveletNormalizeBlock"
+                                                  ],
+                                                  "title": "Method",
+                                                  "type": "string"
+                                                },
+                                                "tolerance": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "number"
+                                                    },
+                                                    {
+                                                      "type": "null"
+                                                    }
+                                                  ],
+                                                  "title": "Tolerance"
+                                                },
+                                                "lossy": {
+                                                  "title": "Lossy",
+                                                  "type": "boolean"
+                                                }
+                                              },
+                                              "required": [
+                                                "method",
+                                                "tolerance",
+                                                "lossy"
+                                              ],
+                                              "title": "Compression",
+                                              "type": "object"
+                                            },
+                                            "channel": {
+                                              "maxLength": 256,
+                                              "minLength": 1,
+                                              "title": "Channel",
+                                              "type": "string"
+                                            },
+                                            "not_read": {
+                                              "items": {
+                                                "maxLength": 256,
+                                                "minLength": 1,
+                                                "type": "string"
+                                              },
+                                              "maxItems": 64,
+                                              "title": "Not Read",
+                                              "type": "array"
+                                            },
+                                            "stated": {
+                                              "additionalProperties": {
+                                                "maxLength": 8000,
+                                                "type": "string"
+                                              },
+                                              "maxProperties": 32,
+                                              "title": "Stated",
+                                              "type": "object"
+                                            }
+                                          },
+                                          "required": [
+                                            "reader",
+                                            "library",
+                                            "original",
+                                            "kept",
+                                            "compression",
+                                            "channel",
+                                            "not_read",
+                                            "stated"
+                                          ],
+                                          "title": "ConvertedBy",
+                                          "type": "object"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "default": null
                                     }
                                   },
                                   "required": [
@@ -126157,6 +126928,160 @@
                                 }
                               ],
                               "default": null
+                            },
+                            "converted_by": {
+                              "anyOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "description": "1.43.0 (E227 s0): the deployment converted this file from `original` with an installed library (DD1). The\noriginal is kept beside the file (`kept` is its digest); `channel` is the channel read by its own name, `not_read`\nthe channels left, `stated` what the original states (CRS text, axis names and units, its input file name, the\nsurvey unit), verbatim and bounded.",
+                                  "properties": {
+                                    "reader": {
+                                      "const": "asset_connectors.openvds_reader/1",
+                                      "title": "Reader",
+                                      "type": "string"
+                                    },
+                                    "library": {
+                                      "additionalProperties": false,
+                                      "description": "1.43.0 (E227 s0): the library a deployment installed that read the original, as it reports its own version.",
+                                      "properties": {
+                                        "name": {
+                                          "const": "openvds",
+                                          "title": "Name",
+                                          "type": "string"
+                                        },
+                                        "version": {
+                                          "maxLength": 40,
+                                          "minLength": 1,
+                                          "title": "Version",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "name",
+                                        "version"
+                                      ],
+                                      "title": "ConvertedLibrary",
+                                      "type": "object"
+                                    },
+                                    "original": {
+                                      "additionalProperties": false,
+                                      "description": "E107a: the file a read procedure read on the person's computer (its name, size and digest; the bytes are not kept\nunless the person kept them).",
+                                      "properties": {
+                                        "name": {
+                                          "maxLength": 512,
+                                          "minLength": 1,
+                                          "title": "Name",
+                                          "type": "string"
+                                        },
+                                        "bytes": {
+                                          "minimum": 1,
+                                          "title": "Bytes",
+                                          "type": "integer"
+                                        },
+                                        "sha256": {
+                                          "pattern": "^[0-9a-f]{64}$",
+                                          "title": "Sha256",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "name",
+                                        "bytes",
+                                        "sha256"
+                                      ],
+                                      "title": "ReadOriginal",
+                                      "type": "object"
+                                    },
+                                    "kept": {
+                                      "pattern": "^[0-9a-f]{64}$",
+                                      "title": "Kept",
+                                      "type": "string"
+                                    },
+                                    "compression": {
+                                      "additionalProperties": false,
+                                      "description": "1.43.0 (E227 s0): how the original stored its samples. `lossy` is true exactly for the two lossy wavelet methods;\n`tolerance` is the file's stated tolerance, or null.",
+                                      "properties": {
+                                        "method": {
+                                          "enum": [
+                                            "None",
+                                            "RLE",
+                                            "Zip",
+                                            "WaveletLossless",
+                                            "WaveletNormalizeBlockLossless",
+                                            "Wavelet",
+                                            "WaveletNormalizeBlock"
+                                          ],
+                                          "title": "Method",
+                                          "type": "string"
+                                        },
+                                        "tolerance": {
+                                          "anyOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "title": "Tolerance"
+                                        },
+                                        "lossy": {
+                                          "title": "Lossy",
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "method",
+                                        "tolerance",
+                                        "lossy"
+                                      ],
+                                      "title": "Compression",
+                                      "type": "object"
+                                    },
+                                    "channel": {
+                                      "maxLength": 256,
+                                      "minLength": 1,
+                                      "title": "Channel",
+                                      "type": "string"
+                                    },
+                                    "not_read": {
+                                      "items": {
+                                        "maxLength": 256,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "maxItems": 64,
+                                      "title": "Not Read",
+                                      "type": "array"
+                                    },
+                                    "stated": {
+                                      "additionalProperties": {
+                                        "maxLength": 8000,
+                                        "type": "string"
+                                      },
+                                      "maxProperties": 32,
+                                      "title": "Stated",
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "reader",
+                                    "library",
+                                    "original",
+                                    "kept",
+                                    "compression",
+                                    "channel",
+                                    "not_read",
+                                    "stated"
+                                  ],
+                                  "title": "ConvertedBy",
+                                  "type": "object"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
                             }
                           },
                           "required": [
@@ -126826,10 +127751,34 @@
                               "type": "integer"
                             },
                             "missing_value_marker": {
-                              "maxLength": 512,
-                              "minLength": 1,
-                              "title": "Missing Value Marker",
-                              "type": "string"
+                              "anyOf": [
+                                {
+                                  "maxLength": 512,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "title": "Missing Value Marker"
+                            },
+                            "index_kind": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "depth",
+                                    "time"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "title": "Index Kind"
                             },
                             "quantity": {
                               "anyOf": [
@@ -126933,8 +127882,7 @@
                             "sample_count",
                             "axis_order",
                             "axis_duplicates",
-                            "missing_count",
-                            "missing_value_marker"
+                            "missing_count"
                           ],
                           "title": "ScientificContext",
                           "type": "object"
@@ -131495,6 +132443,95 @@
                           ],
                           "title": "PublishedSeismicContext",
                           "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "const": "assumed-paths",
+                              "title": "Type",
+                              "type": "string"
+                            },
+                            "rows": {
+                              "maximum": 100000,
+                              "minimum": 1,
+                              "title": "Rows",
+                              "type": "integer"
+                            },
+                            "fidelity": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "status": {
+                                  "const": "assessed",
+                                  "title": "Status",
+                                  "type": "string"
+                                },
+                                "preserved": {
+                                  "items": {
+                                    "maxLength": 512,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "maxItems": 16,
+                                  "title": "Preserved",
+                                  "type": "array"
+                                },
+                                "losses": {
+                                  "items": {
+                                    "maxLength": 512,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "maxItems": 16,
+                                  "title": "Losses",
+                                  "type": "array"
+                                },
+                                "unknown_context": {
+                                  "items": {
+                                    "maxLength": 128,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "maxItems": 16,
+                                  "title": "Unknown Context",
+                                  "type": "array"
+                                },
+                                "decisions": {
+                                  "anyOf": [
+                                    {
+                                      "items": {
+                                        "maxLength": 512,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "maxItems": 64,
+                                      "type": "array"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "default": null,
+                                  "title": "Decisions"
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "preserved",
+                                "losses",
+                                "unknown_context"
+                              ],
+                              "title": "Fidelity",
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "rows",
+                            "fidelity"
+                          ],
+                          "title": "AssumedPathsContext",
+                          "type": "object"
                         }
                       ],
                       "title": "Scientific"
@@ -131746,6 +132783,89 @@
                             "null_policy"
                           ],
                           "title": "PetrelPackageInterpretation",
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "reader": {
+                              "const": "project_gateway.assumed_paths/1",
+                              "title": "Reader",
+                              "type": "string"
+                            },
+                            "mapping": {
+                              "const": "assumed-paths/1",
+                              "title": "Mapping",
+                              "type": "string"
+                            },
+                            "parsing_policy": {
+                              "const": "assumed-paths/1",
+                              "title": "Parsing Policy",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "reader",
+                            "mapping",
+                            "parsing_policy"
+                          ],
+                          "title": "AssumedPathsInterpretation",
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "description": "E225 s0: the DLIS reader's identity (Connectors dlis_reader, dlisio in the optional `dlis` extra) for one frame\nof one logical file; additive beside the LAS reader's, whose literals are unchanged. `frame` is the name as the\nreader lists it (`<logical file>/<frame>` only when the name repeats).",
+                          "properties": {
+                            "reader": {
+                              "const": "asset_connectors.dlis_reader/1",
+                              "title": "Reader",
+                              "type": "string"
+                            },
+                            "mapping": {
+                              "const": "application-curve/1",
+                              "title": "Mapping",
+                              "type": "string"
+                            },
+                            "parsing_policy": {
+                              "const": "dlis-frame/1",
+                              "title": "Parsing Policy",
+                              "type": "string"
+                            },
+                            "null_policy": {
+                              "maxLength": 512,
+                              "minLength": 1,
+                              "title": "Null Policy",
+                              "type": "string"
+                            },
+                            "dlisio_version": {
+                              "maxLength": 512,
+                              "minLength": 1,
+                              "title": "Dlisio Version",
+                              "type": "string"
+                            },
+                            "frame": {
+                              "maxLength": 512,
+                              "minLength": 1,
+                              "title": "Frame",
+                              "type": "string"
+                            },
+                            "logical_file": {
+                              "maxLength": 512,
+                              "minLength": 1,
+                              "title": "Logical File",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "reader",
+                            "mapping",
+                            "parsing_policy",
+                            "null_policy",
+                            "dlisio_version",
+                            "frame",
+                            "logical_file"
+                          ],
+                          "title": "DlisInterpretation",
                           "type": "object"
                         }
                       ],
@@ -143243,6 +144363,28 @@
             "default": null,
             "title": "Curves"
           },
+          "assumed_path": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssumedPath"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Replacement"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "entity": {
             "$ref": "#/components/schemas/EntityRef"
           }
@@ -143382,6 +144524,28 @@
             ],
             "default": null,
             "title": "Curves"
+          },
+          "assumed_path": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssumedPath"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Replacement"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -143545,6 +144709,102 @@
           "kind"
         ],
         "title": "AssociationSubject",
+        "type": "object"
+      },
+      "AssumedPath": {
+        "additionalProperties": false,
+        "description": "One row's path: vertical from 0 to the mapped total depth, stored as given (no unit conversion).",
+        "properties": {
+          "assumed": {
+            "const": true,
+            "title": "Assumed",
+            "type": "boolean"
+          },
+          "vertical": {
+            "const": true,
+            "title": "Vertical",
+            "type": "boolean"
+          },
+          "from": {
+            "const": 0,
+            "title": "From",
+            "type": "integer"
+          },
+          "to": {
+            "exclusiveMinimum": 0,
+            "title": "To",
+            "type": "number"
+          },
+          "unit": {
+            "enum": [
+              "m",
+              "ft"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "depth_kind": {
+            "enum": [
+              "MD",
+              "TVD"
+            ],
+            "title": "Depth Kind",
+            "type": "string"
+          },
+          "depth_reference": {
+            "enum": [
+              "unknown",
+              "GL",
+              "KB",
+              "MSL"
+            ],
+            "title": "Depth Reference",
+            "type": "string"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/AssumedPathBasis"
+          }
+        },
+        "required": [
+          "assumed",
+          "vertical",
+          "from",
+          "to",
+          "unit",
+          "depth_kind",
+          "depth_reference",
+          "basis"
+        ],
+        "title": "AssumedPath",
+        "type": "object"
+      },
+      "AssumedPathBasis": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "const": "depth",
+            "title": "Field",
+            "type": "string"
+          },
+          "column": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Column",
+            "type": "string"
+          },
+          "row": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Row",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "column",
+          "row"
+        ],
+        "title": "AssumedPathBasis",
         "type": "object"
       },
       "Attachment": {
@@ -150939,6 +152199,294 @@
         "title": "CurveInspection",
         "type": "object"
       },
+      "DataAssetDisplay": {
+        "additionalProperties": false,
+        "description": "The names of the people the page names, as members see them (the `member_names` rule `catalog inventory` uses).",
+        "properties": {
+          "member_names": {
+            "additionalProperties": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Member Names",
+            "type": "object"
+          }
+        },
+        "title": "DataAssetDisplay",
+        "type": "object"
+      },
+      "DataAssetProfile": {
+        "additionalProperties": false,
+        "description": "The items of one profile (a native row's kind when it has no profile) and the newest change among them; the\nauthor and time are null when no item of the profile has both recorded.",
+        "properties": {
+          "profile": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Profile",
+            "type": "string"
+          },
+          "items": {
+            "minimum": 1,
+            "title": "Items",
+            "type": "integer"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "profile",
+          "items",
+          "updated_by",
+          "updated_at"
+        ],
+        "title": "DataAssetProfile",
+        "type": "object"
+      },
+      "DataAssetRow": {
+        "additionalProperties": false,
+        "description": "One item at its head. `profile` is a stored item's profile and null on a native catalog row; `kind` is the\nitem's kind as `catalog inventory` answers it. `updated_by` and `updated_at` are the last version's author and\ntime; `problem` says why a field is null (D-4).",
+        "properties": {
+          "asset_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "authority": {
+            "enum": [
+              "managed",
+              "native",
+              "retained"
+            ],
+            "title": "Authority",
+            "type": "string"
+          },
+          "revision": {
+            "maxLength": 512,
+            "title": "Revision",
+            "type": "string"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "name-not-recorded",
+                  "not-recorded",
+                  "restricted-author"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "asset_id",
+          "authority",
+          "revision",
+          "profile",
+          "kind",
+          "name",
+          "updated_by",
+          "updated_at",
+          "problem"
+        ],
+        "title": "DataAssetRow",
+        "type": "object"
+      },
+      "DataAssetSummary": {
+        "additionalProperties": false,
+        "description": "A project's items counted by profile, newest change first, and the wells and wellbores the reader may read.",
+        "properties": {
+          "project": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Project",
+            "type": "string"
+          },
+          "as_of": {
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$",
+            "title": "As Of",
+            "type": "string"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/DataAssetProfile"
+            },
+            "title": "Profiles",
+            "type": "array"
+          },
+          "wells": {
+            "minimum": 0,
+            "title": "Wells",
+            "type": "integer"
+          },
+          "wellbores": {
+            "minimum": 0,
+            "title": "Wellbores",
+            "type": "integer"
+          },
+          "display": {
+            "$ref": "#/components/schemas/DataAssetDisplay"
+          }
+        },
+        "required": [
+          "project",
+          "as_of",
+          "profiles",
+          "wells",
+          "wellbores",
+          "display"
+        ],
+        "title": "DataAssetSummary",
+        "type": "object"
+      },
+      "DataAssetSummaryRequest": {
+        "additionalProperties": false,
+        "description": "The body of `catalog/summary`: the project.",
+        "properties": {
+          "project_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "DataAssetSummaryRequest",
+        "type": "object"
+      },
+      "DataAssetsRequest": {
+        "additionalProperties": false,
+        "description": "The body of `catalog/recent`: the project and a page.",
+        "properties": {
+          "project_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Project Id",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cursor"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "DataAssetsRequest",
+        "type": "object"
+      },
       "DataTableSchema": {
         "additionalProperties": false,
         "description": "E50b1: a SQL table read as `table/1` (ADR 0020): every column with its logical type or not read, a sample with\nintegers as text, the suggested key, and the project's saved declarations.",
@@ -156316,6 +157864,51 @@
             "description": "E139: the nodes of one points file; a larger one is refused by number, never thinned",
             "title": "Horizon Nodes",
             "type": "integer"
+          },
+          "dlis_frames": {
+            "description": "E225 s0: the frames of one DLIS file the DLIS reader lists",
+            "title": "Dlis Frames",
+            "type": "integer"
+          },
+          "dlis_channels": {
+            "description": "E225 s0: the channels of one DLIS frame",
+            "title": "Dlis Channels",
+            "type": "integer"
+          },
+          "dlis_rows": {
+            "description": "E225 s0: the rows of one DLIS frame; a curve above 100,000 is read in windows",
+            "title": "Dlis Rows",
+            "type": "integer"
+          },
+          "dlis_seconds": {
+            "description": "E225 s0: the time the DLIS reader may take for one file",
+            "title": "Dlis Seconds",
+            "type": "integer"
+          },
+          "dlis_memory_mib": {
+            "description": "E225 s0: the memory, in MiB, the DLIS reader may use for one file",
+            "title": "Dlis Memory Mib",
+            "type": "integer"
+          },
+          "vds_traces": {
+            "description": "E227 s0: the traces of one OpenVDS volume the OpenVDS reader converts",
+            "title": "Vds Traces",
+            "type": "integer"
+          },
+          "vds_samples": {
+            "description": "E227 s0: the samples per trace of one OpenVDS volume",
+            "title": "Vds Samples",
+            "type": "integer"
+          },
+          "vds_seconds": {
+            "description": "E227 s0: the time the OpenVDS reader may take for one volume",
+            "title": "Vds Seconds",
+            "type": "integer"
+          },
+          "vds_memory_mib": {
+            "description": "E227 s0: the memory, in MiB, the OpenVDS reader may use for one volume",
+            "title": "Vds Memory Mib",
+            "type": "integer"
           }
         },
         "required": [
@@ -156335,7 +157928,16 @@
           "max_inline_bytes",
           "package_companion_bytes",
           "las_rows",
-          "horizon_nodes"
+          "horizon_nodes",
+          "dlis_frames",
+          "dlis_channels",
+          "dlis_rows",
+          "dlis_seconds",
+          "dlis_memory_mib",
+          "vds_traces",
+          "vds_samples",
+          "vds_seconds",
+          "vds_memory_mib"
         ],
         "title": "Limits",
         "type": "object"
@@ -167420,6 +169022,30 @@
           "unit"
         ],
         "title": "RemakeSummary",
+        "type": "object"
+      },
+      "Replacement": {
+        "additionalProperties": false,
+        "description": "entity-assets 1.5.0 (E220 s6, D4): the exact revision shown in an assumed path's place, a survey or a newer\nassumed path; the assumed path itself still reads exactly.",
+        "properties": {
+          "asset_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "revision": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "revision"
+        ],
+        "title": "Replacement",
         "type": "object"
       },
       "ReportCounts": {
@@ -181305,6 +182931,67 @@
         "title": "UsageComputing",
         "type": "object"
       },
+      "UsageDay": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "YYYY-MM-DD, a calendar day in UTC.",
+            "title": "Day",
+            "type": "string"
+          },
+          "policy": {
+            "description": "The definitions the day was counted under (see `policies`).",
+            "title": "Policy",
+            "type": "string"
+          },
+          "key_calls": {
+            "description": "Calls with a key booked to this project.",
+            "title": "Key Calls",
+            "type": "integer"
+          },
+          "session_calls": {
+            "description": "Calls from a Workspace session in the browser.",
+            "title": "Session Calls",
+            "type": "integer"
+          },
+          "active_people": {
+            "title": "Active People",
+            "type": "integer"
+          },
+          "active_keys": {
+            "title": "Active Keys",
+            "type": "integer"
+          },
+          "files_received": {
+            "description": "Files this project kept from what was sent to it (see the definitions). Under usage-daily/2 it is counted as each file is kept and is not rebuilt from the activity record; a day counted under usage-daily/1 keeps that partial count, taken from the record when the day closed.",
+            "title": "Files Received",
+            "type": "integer"
+          },
+          "refused": {
+            "description": "Refused requests the activity record keeps; kept when the day closes, read from the record so far while it is open.",
+            "title": "Refused",
+            "type": "integer"
+          },
+          "closed": {
+            "description": "True once the day is closed (an hour after it ends); a closed day never changes.",
+            "title": "Closed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "policy",
+          "key_calls",
+          "session_calls",
+          "active_people",
+          "active_keys",
+          "files_received",
+          "refused",
+          "closed"
+        ],
+        "title": "UsageDay",
+        "type": "object"
+      },
       "UsageDefinition": {
         "additionalProperties": false,
         "properties": {
@@ -181322,6 +183009,221 @@
           "sentence"
         ],
         "title": "UsageDefinition",
+        "type": "object"
+      },
+      "UsageKeyBatch": {
+        "additionalProperties": false,
+        "description": "E215 s0c: the organisation's one-time first batch of calls made with a key.",
+        "properties": {
+          "given": {
+            "title": "Given",
+            "type": "integer"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While calls are left: \"First batch of calls with a key: {left} of {given} left\".",
+            "title": "Label"
+          }
+        },
+        "required": [
+          "given",
+          "left",
+          "label"
+        ],
+        "title": "UsageKeyBatch",
+        "type": "object"
+      },
+      "UsageKeyCalls": {
+        "additionalProperties": false,
+        "description": "E215 s0c: calls the gateway admitted with a key (scripts, assistants, other applications), counted, never refused.",
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "first_batch": {
+            "$ref": "#/components/schemas/UsageKeyBatch"
+          },
+          "this_week": {
+            "$ref": "#/components/schemas/UsageKeyThisWeek"
+          },
+          "weeks": {
+            "description": "The ISO weeks whose Monday 00:00 UTC lies in the month, in order.",
+            "items": {
+              "$ref": "#/components/schemas/UsageKeyWeek"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "note",
+          "first_batch",
+          "this_week",
+          "weeks"
+        ],
+        "title": "UsageKeyCalls",
+        "type": "object"
+      },
+      "UsageKeyCredential": {
+        "additionalProperties": false,
+        "description": "One key's calls in the week, summed over the policies they were recorded under.",
+        "properties": {
+          "credential": {
+            "title": "Credential",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "access-key",
+              "automation-token",
+              "agent-token",
+              "assistant-grant",
+              "application",
+              "application-grant"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "credential",
+          "kind",
+          "name",
+          "calls"
+        ],
+        "title": "UsageKeyCredential",
+        "type": "object"
+      },
+      "UsageKeyPolicyRow": {
+        "additionalProperties": false,
+        "properties": {
+          "policy": {
+            "title": "Policy",
+            "type": "string"
+          },
+          "from_batch": {
+            "title": "From Batch",
+            "type": "integer"
+          },
+          "counted": {
+            "title": "Counted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "policy",
+          "from_batch",
+          "counted"
+        ],
+        "title": "UsageKeyPolicyRow",
+        "type": "object"
+      },
+      "UsageKeyThisWeek": {
+        "additionalProperties": false,
+        "description": "The ISO week (UTC) holding the read time, whatever the month read.",
+        "properties": {
+          "week": {
+            "description": "YYYY-Www",
+            "title": "Week",
+            "type": "string"
+          },
+          "starts": {
+            "description": "Its Monday 00:00 UTC.",
+            "title": "Starts",
+            "type": "string"
+          },
+          "resets": {
+            "description": "The next Monday 00:00 UTC.",
+            "title": "Resets",
+            "type": "string"
+          },
+          "counted": {
+            "title": "Counted",
+            "type": "integer"
+          },
+          "allowance": {
+            "title": "Allowance",
+            "type": "integer"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Once the first batch is used up: \"Calls with a key this week: {counted} of {allowance}\".",
+            "title": "Label"
+          }
+        },
+        "required": [
+          "week",
+          "starts",
+          "resets",
+          "counted",
+          "allowance",
+          "label"
+        ],
+        "title": "UsageKeyThisWeek",
+        "type": "object"
+      },
+      "UsageKeyWeek": {
+        "additionalProperties": false,
+        "properties": {
+          "week": {
+            "title": "Week",
+            "type": "string"
+          },
+          "by_policy": {
+            "items": {
+              "$ref": "#/components/schemas/UsageKeyPolicyRow"
+            },
+            "title": "By Policy",
+            "type": "array"
+          },
+          "by_credential": {
+            "items": {
+              "$ref": "#/components/schemas/UsageKeyCredential"
+            },
+            "title": "By Credential",
+            "type": "array"
+          }
+        },
+        "required": [
+          "week",
+          "by_policy",
+          "by_credential"
+        ],
+        "title": "UsageKeyWeek",
         "type": "object"
       },
       "UsagePathTotal": {

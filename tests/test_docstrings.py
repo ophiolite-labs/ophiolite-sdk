@@ -13,8 +13,10 @@ installed wheel by test_typing_examples.py, after PREAMBLE (D6); an attached cor
 Example is checked once, on Client.
 """
 import inspect
+import json
 import re
 import textwrap
+from pathlib import Path
 
 import pytest
 
@@ -120,9 +122,14 @@ def test_every_public_name_of_async_client_is_checked():
     own = {n for c, n in CHECKED if c is AsyncClient and n is not None}
     attached = {n for n in own if hasattr(defined(AsyncClient)[n], '__wrapped__')}
     refused = set(aio._SYNC_ONLY) | set(aio._SYNC_ONLY_PROPERTIES)
-    # C7, counted at 71000c279: 22 own names (21 coroutines and functions, and the alias aclose), 39 attached, 77 refused;
-    # E222 s1 refuses the documents property (78)
-    assert (len(own - attached - refused), len(attached), len(own & refused)) == (22, 39, 78)
+    # adhoc-route-count-literals C2: the three categories are listed in fixtures/async-categories.json instead of counted
+    # (the alias aclose is an own name), so a name moving between categories turns this red
+    listed = json.loads((Path(__file__).parent / 'fixtures/async-categories.json').read_text())
+    computed = {'own': own - attached - refused, 'attached': attached, 'refused': own & refused}
+    assert sorted(listed) == sorted(computed)
+    for category, names in listed.items():
+        assert len(names) == len(set(names)), category
+        assert sorted(computed[category]) == sorted(names), (category, sorted(computed[category] - set(names)), sorted(set(names) - computed[category]))
     assert all(vars(Client)[n] is defined(AsyncClient)[n].__wrapped__ for n in attached)
     names = own | {n for c, n in CHECKED if c is not AsyncClient}  # what AsyncClient inherits unchanged is checked there
     public = {n for n in dir(AsyncClient) if not n.startswith('_') and callable(function_of(inspect.getattr_static(AsyncClient, n)))}

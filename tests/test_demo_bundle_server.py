@@ -56,10 +56,11 @@ def chosen(read):
     return {'asset_id': d['asset_id'], 'revision': d['revision'], 'curves': ['GR'] if hasattr(read, '_wire_descriptors') else None}
 
 
-def demo_bundle(tmp_path, reads=None, name='demo'):
-    """A packed bundle; the first log's descriptor member is rewritten with unusual spacing and key order (K12)."""
+def demo_bundle(tmp_path, reads=None, name='demo', names=None):
+    """A packed bundle; the first log's descriptor member is rewritten with unusual spacing and key order (K12). NAMES
+    gives entries their names ({asset id: name})."""
     reads = reads or [Log('log-b', 'SYN-B', DESCENDING), Log('log-a', 'SYN-A', ASCENDING), typed('tops'), typed('trajectory'), typed('grid')]
-    root = bundle.write_bundle(tmp_path / (name + '-folder'), [(chosen(r), r) for r in reads]).path
+    root = bundle.write_bundle(tmp_path / (name + '-folder'), [(chosen(r), r) for r in reads], names=names).path
     member = root / 'assets/0/descriptor-GR.json'
     if member.exists():
         raw = (json.dumps(dict(reversed(list(json.loads(member.read_bytes()).items()))), indent=5, separators=(' ,', ' :  ')) + '\n\n').encode()
@@ -185,11 +186,86 @@ def test_a_restorable_bundle_is_served_and_its_wells_table_is_held(tmp_path):
     with FixtureServer(applications) as server, Client(server.url, 'q', Credential.bearer('oph_api_demo')) as client:
         assert [a['asset_id'] for a in client.assets()] == [entries[0]['asset_id'], 'log-b', 'log-a']
         assert [w.name for w in client.wells()] == ['SYN-A', 'SYN-B']
+        assert sorted(i['asset_id'] for i in client.sync().inventory()) == sorted([entries[0]['asset_id'], 'log-b', 'log-a'])  # the table is no item
     table, auth = held['entry'], {'Authorization': 'Bearer oph_api_demo'}
     revision = applications.prefix + '/%s/revisions/%s' % (table['asset_id'], table['revision'])
     representation = next(iter(held['parsed'].values()))['sha256']
     assert applications('GET', revision, b'', auth)[0] == 404
     assert applications('GET', revision + '/representations/' + representation, b'', auth)[0] == 404
+
+
+# --- h-demo-check-sees-items C1 (D1-D2): the project's items, as a restored project lists them ----------------------
+
+OPENAPI = json.loads(files('ophiolite').joinpath('contracts/openapi/v1/openapi.json').read_bytes())
+LOGS = {'log-b': Log('log-b', 'SYN-B', DESCENDING), 'log-a': Log('log-a', 'SYN-A', ASCENDING)}  # demo_bundle's, by its constants
+TYPED = {'synthetic-' + name: typed(name) for name in ('tops', 'trajectory', 'grid')}
+
+
+def row(asset, revision, name, profile, by='demo', kind='uploaded', can_reuse=True):
+    return {'asset_id': asset, 'kind': kind, 'authority': 'retained', 'revision': revision, 'name': name, 'can_reuse': can_reuse,
+            'profile': profile, 'by': by, 'represents': None}
+
+
+BUNDLE_ROWS = [row('log-a', LOGS['log-a']._wire_descriptors[0]['revision'], 'Imported well log', 'las2/1'),
+               row('log-b', LOGS['log-b']._wire_descriptors[0]['revision'], 'Imported well log', 'las2/1'),
+               row('synthetic-grid', chosen(TYPED['synthetic-grid'])['revision'], 'Imported regular grid surface', 'esri-ascii-grid/1'),
+               row('synthetic-tops', chosen(TYPED['synthetic-tops'])['revision'], 'Imported well tops', 'well-tops-csv/1'),
+               row('synthetic-trajectory', chosen(TYPED['synthetic-trajectory'])['revision'], 'Imported trajectory', 'deviation-csv/1')]
+
+
+def conforms(route, value):
+    """The answer against the 200 schema of ROUTE in the SDK's copy of the gateway OpenAPI."""
+    import jsonschema
+    schema = OPENAPI['paths']['/api/v1/projects/{project}/' + route]['post']['responses']['200']['content']['application/json']['schema']
+    jsonschema.Draft202012Validator({**schema, 'components': OPENAPI['components']}).validate(value)
+
+
+def test_the_inventory_lists_the_bundles_items_as_retained_uploads_in_gateway_order(served):
+    """Mutations: the empty inventory back → no rows; manifest order → log-b first; kind `native` or can_reuse dropped
+    → the rows differ, and the schema refuses a row without can_reuse; the cursor as a number → the pages differ."""
+    _, _, client = served
+    assert client.sync().inventory() == [{**r, 'by_name': 'Demo'} for r in BUNDLE_ROWS]
+    pages, cursor = [], None
+    for _ in range(4):  # bounded: a cursor that never ends fails below instead of looping
+        page = client.sync()._call('catalog', 'inventory', {'limit': 2, **({'cursor': cursor} if cursor else {})})
+        conforms('catalog/inventory', page)
+        pages.append(([a['asset_id'] for a in page['assets']], page['next_cursor'], page['display'])); cursor = page['next_cursor']
+        if not cursor: break
+    assert pages == [(['log-a', 'log-b'], 'retained/log-b', {'member_names': {'demo': 'Demo'}}),
+                     (['synthetic-grid', 'synthetic-tops'], 'retained/synthetic-tops', {'member_names': {'demo': 'Demo'}}),
+                     (['synthetic-trajectory'], None, {'member_names': {'demo': 'Demo'}})]
+    import jsonschema
+    with pytest.raises(jsonschema.ValidationError, match='can_reuse'): conforms('catalog/inventory', {**page, 'assets': [{k: v for k, v in BUNDLE_ROWS[0].items() if k != 'can_reuse'}]})
+
+
+def test_a_bundle_items_history_is_its_one_version_by_the_person(served):
+    """Mutations: the history answered from the journal (a bundle item is no publication) → 404 or another body; `by`
+    not the person or a parent revision → the literal differs."""
+    _, applications, client = served
+    answer = client._post('applications', 'result-history', {'asset_id': 'log-b'})
+    conforms('applications/result-history', answer)
+    revision = LOGS['log-b']._wire_descriptors[0]['revision']
+    assert answer == {'asset_id': 'log-b', 'head_revision': revision, 'count': 1, 'display': {'member_names': {'demo': 'Demo'}}, 'revisions': [{
+        'number': 1, 'revision': revision, 'parent_revision': None, 'published_at': applications.started, 'by': 'demo', 'via': None,
+        'calculation': None, 'application_version': None, 'input': None, 'run_id': 'log-b', 'stage': 'draft', 'made_with': None,
+        'parents': [], 'parent_visibility': 'complete'}]}
+
+
+def test_a_publication_is_listed_at_its_head_and_only_to_who_may_read_it(served):
+    """Mutations: publications not listed → the row is missing; the head not advanced → version 1's revision; the
+    readable filter dropped → bob's inventory holds alice's unshared result; `by` not version 1's author → the row
+    differs."""
+    _, _, client = served
+    first = LOGS['log-b']
+    publish = lambda raw, command, of=None: client.publish_derived(WrittenOriginal(raw, 'las2/1', {}, 'derived.las'), name='Doubled GR',
+                                                                   from_=[('log-b', first._wire_descriptors[0]['revision'])], method={'name': 'synthetic', 'parameters': {}},
+                                                                   command_id=command, **({'new_version_of': of, 'expected_parent': first._wire_descriptors[0]['revision']} if of else {}))
+    one = publish(first.artifact, 'c1')
+    two = publish(first.artifact.replace(b'41.5', b'42.5'), 'c2', one.asset_id)
+    listed = [i for i in client.sync().inventory() if i['asset_id'] == one.asset_id]
+    assert listed == [{**row(one.asset_id, two.revision, 'Doubled GR', 'las2/1', kind='derived'), 'by_name': 'Demo'}]
+    with Client(client.url, 'q', Credential.bearer('oph_api_bob')) as bob:
+        assert [i['asset_id'] for i in bob.sync().inventory()] == [r['asset_id'] for r in BUNDLE_ROWS]
 
 
 def test_a_flipped_byte_stops_before_anything_is_served(tmp_path):

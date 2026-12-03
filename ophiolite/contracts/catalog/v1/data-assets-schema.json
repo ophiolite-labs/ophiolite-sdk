@@ -1,0 +1,346 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ophiolite.dev/contracts/catalog/v1/data-assets-schema.json",
+  "x-ophiolite": {
+    "id": "ophiolite.data-assets/1",
+    "version": "1.0.0",
+    "lifecycle": "preview"
+  },
+  "$defs": {
+    "DataAssetDisplay": {
+      "additionalProperties": false,
+      "description": "The names of the people the page names, as members see them (the `member_names` rule `catalog inventory` uses).",
+      "properties": {
+        "member_names": {
+          "additionalProperties": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Member Names",
+          "type": "object"
+        }
+      },
+      "title": "DataAssetDisplay",
+      "type": "object"
+    },
+    "DataAssetRow": {
+      "additionalProperties": false,
+      "description": "One item at its head. `profile` is a stored item's profile and null on a native catalog row; `kind` is the\nitem's kind as `catalog inventory` answers it. `updated_by` and `updated_at` are the last version's author and\ntime; `problem` says why a field is null (D-4).",
+      "properties": {
+        "asset_id": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "authority": {
+          "enum": [
+            "managed",
+            "native",
+            "retained"
+          ],
+          "title": "Authority",
+          "type": "string"
+        },
+        "revision": {
+          "maxLength": 512,
+          "title": "Revision",
+          "type": "string"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Profile"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Kind"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "updated_by": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Updated By"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Updated At"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "enum": [
+                "name-not-recorded",
+                "not-recorded",
+                "restricted-author"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Problem"
+        }
+      },
+      "required": [
+        "asset_id",
+        "authority",
+        "revision",
+        "profile",
+        "kind",
+        "name",
+        "updated_by",
+        "updated_at",
+        "problem"
+      ],
+      "title": "DataAssetRow",
+      "type": "object"
+    },
+    "DataAssetProfile": {
+      "additionalProperties": false,
+      "description": "The items of one profile (a native row's kind when it has no profile) and the newest change among them; the\nauthor and time are null when no item of the profile has both recorded.",
+      "properties": {
+        "profile": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Profile",
+          "type": "string"
+        },
+        "items": {
+          "minimum": 1,
+          "title": "Items",
+          "type": "integer"
+        },
+        "updated_by": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Updated By"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Updated At"
+        }
+      },
+      "required": [
+        "profile",
+        "items",
+        "updated_by",
+        "updated_at"
+      ],
+      "title": "DataAssetProfile",
+      "type": "object"
+    },
+    "DataAssetSummary": {
+      "additionalProperties": false,
+      "description": "A project's items counted by profile, newest change first, and the wells and wellbores the reader may read.",
+      "properties": {
+        "project": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Project",
+          "type": "string"
+        },
+        "as_of": {
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$",
+          "title": "As Of",
+          "type": "string"
+        },
+        "profiles": {
+          "items": {
+            "$ref": "#/$defs/DataAssetProfile"
+          },
+          "title": "Profiles",
+          "type": "array"
+        },
+        "wells": {
+          "minimum": 0,
+          "title": "Wells",
+          "type": "integer"
+        },
+        "wellbores": {
+          "minimum": 0,
+          "title": "Wellbores",
+          "type": "integer"
+        },
+        "display": {
+          "$ref": "#/$defs/DataAssetDisplay"
+        }
+      },
+      "required": [
+        "project",
+        "as_of",
+        "profiles",
+        "wells",
+        "wellbores",
+        "display"
+      ],
+      "title": "DataAssetSummary",
+      "type": "object"
+    },
+    "DataAssetsRequest": {
+      "additionalProperties": false,
+      "description": "The body of `catalog/recent`: the project and a page.",
+      "properties": {
+        "project_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cursor"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "title": "DataAssetsRequest",
+      "type": "object"
+    },
+    "DataAssetSummaryRequest": {
+      "additionalProperties": false,
+      "description": "The body of `catalog/summary`: the project.",
+      "properties": {
+        "project_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "title": "DataAssetSummaryRequest",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "project": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Project",
+      "type": "string"
+    },
+    "as_of": {
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$",
+      "title": "As Of",
+      "type": "string"
+    },
+    "rows": {
+      "items": {
+        "$ref": "#/$defs/DataAssetRow"
+      },
+      "maxItems": 100,
+      "title": "Rows",
+      "type": "array"
+    },
+    "next": {
+      "anyOf": [
+        {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Next"
+    },
+    "display": {
+      "$ref": "#/$defs/DataAssetDisplay"
+    }
+  },
+  "required": [
+    "project",
+    "as_of",
+    "rows",
+    "next",
+    "display"
+  ],
+  "title": "DataAssets",
+  "type": "object"
+}

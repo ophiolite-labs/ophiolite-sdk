@@ -315,6 +315,18 @@
       "osdu": "none: a JSON document of this program, written by a procedure run; its normalized profile is ophiolite.well-residual/1",
       "osdu_commit": "ff89d87caa43d05d1341dcaa6d258e1186ec8aa6",
       "normalized_profile": "ophiolite.well-residual/1"
+    },
+    {
+      "profile": "dlis/1",
+      "osdu": "none: a file format (RP66 version 1); its normalized profile is ophiolite.application-curve/1, which corresponds to work-product-component--WellLog",
+      "osdu_commit": "ff89d87caa43d05d1341dcaa6d258e1186ec8aa6",
+      "normalized_profile": "ophiolite.application-curve/1"
+    },
+    {
+      "profile": "vds/1",
+      "osdu": "none: a file format (OpenVDS); it is converted to segy/1, whose normalized profile is ophiolite.seismic-volume/1, which corresponds to work-product-component--SeismicTraceData",
+      "osdu_commit": "ff89d87caa43d05d1341dcaa6d258e1186ec8aa6",
+      "normalized_profile": "ophiolite.seismic-volume/1"
     }
   ],
   "licences": "The OSDU data-definitions v0.30.1 schemas ophiolite-mapper validates against are vendored unmodified under the Apache-2.0 licence, with its LICENSE and a NOTICE (mapper/v1/osdu/v0.30.1/); every other standard is referenced by name only."

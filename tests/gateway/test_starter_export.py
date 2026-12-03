@@ -421,7 +421,7 @@ def test_each_volume_topic_is_required(tmp_path, topic):
 
 @pytest.mark.parametrize('topic, subject, value, said', [
     ('crs', 'Syn', 'EPSG:23031', 'EPSG:32631'), ('domain', 'Top', 'depth', 'time'), ('units', 'Syn2', 's', 'ms'),
-    ('nulls', 'Syn', 'undefined omitted', 'non-finite refused'), ('crs', 'SYN-A', 'EPSG:23031', 'EPSG:32631'), ('units', 'SYN-B', 'ft', 'm')])
+    ('nulls', 'Syn', 'undefined omitted', 'non-finite refused'), ('nulls', 'Top', 'undefined omitted', 'undefined left empty'), ('crs', 'SYN-A', 'EPSG:23031', 'EPSG:32631'), ('units', 'SYN-B', 'ft', 'm')])
 def test_a_decision_the_survey_contradicts_is_refused(tmp_path, exported_once, stub, topic, subject, value, said):
     stage, _, _ = staged(tmp_path, exported_once)
     def edit(d):

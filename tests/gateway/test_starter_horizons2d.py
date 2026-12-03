@@ -25,7 +25,7 @@ DECLARED = {'crs': CRS, 'xy_unit': 'm', 'z_meaning': 'time', 'z_unit': 'ms', 'po
 def with_2d(d):
     for c in d['contents']:
         if c['kind'] == 'horizons': c['ids'] = c['ids'] + ['Syn2DH']
-    d['decisions'] += [{'topic': t, 'subject': 'Syn2DH', 'value': v, 'source': 'data'} for t, v in dict(VOLUME, nulls=sa.NULLS['horizons']).items()]
+    d['decisions'] += [{'topic': t, 'subject': 'Syn2DH', 'value': v, 'source': 'data'} for t, v in dict(VOLUME, nulls=sa.HORIZON_2D_NULLS).items()]  # h-cube-nulls-stated C1: a 2D horizon's words
 
 
 def exported(folder, out):

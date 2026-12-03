@@ -20,6 +20,63 @@ class ActivityItemPlace(Contract):
     kind: Literal['wellbore'] = Field(...)
     name: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
 
+class AssumedPaths(Contract):
+    schema_: Literal['ophiolite.assumed-paths/1'] = Field(..., alias='schema')
+    representation: Literal['normalized'] = Field(...)
+    assumed: Literal[True] = Field(...)
+    source: Reference = Field(...)
+    source_sha256: Annotated[str, Field(pattern='^[0-9a-f]{64}$')] = Field(...)
+    interpretation: AssumedPathsInterpretation = Field(...)
+    context: AssumedPathsContext = Field(...)
+    lineage: AssumedPathsLineage = Field(...)
+    rows: dict[str, AssumedPath] = Field(...)
+
+class AssumedPath(Contract):
+    assumed: Literal[True] = Field(...)
+    vertical: Literal[True] = Field(...)
+    from_: Literal[0] = Field(..., alias='from')
+    to: Annotated[float, Field(gt=0)] = Field(...)
+    unit: Literal['m', 'ft'] = Field(...)
+    depth_kind: Literal['MD', 'TVD'] = Field(...)
+    depth_reference: Literal['unknown', 'GL', 'KB', 'MSL'] = Field(...)
+    basis: AssumedPathBasis = Field(...)
+
+class AssumedPathBasis(Contract):
+    field: Literal['depth'] = Field(...)
+    column: Annotated[str, Field(min_length=1, max_length=1024)] = Field(...)
+    row: Annotated[str, Field(min_length=1, max_length=160)] = Field(...)
+
+class AssumedPathsContext(Contract):
+    type: Literal['assumed-paths'] = Field(...)
+    rows: Annotated[int, Field(ge=1, le=100000)] = Field(...)
+    fidelity: Fidelity = Field(...)
+
+class AssumedPathsInterpretation(Contract):
+    reader: Literal['project_gateway.assumed_paths/1'] = Field(...)
+    mapping: Literal['assumed-paths/1'] = Field(...)
+    parsing_policy: Literal['assumed-paths/1'] = Field(...)
+
+class AssumedPathsLineage(Contract):
+    source: AssumedPathsSource = Field(...)
+    import_id: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+
+class AssumedPathsSource(Contract):
+    asset_id: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    revision: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+
+class Fidelity(Contract):
+    status: Literal['assessed'] = Field(...)
+    preserved: Annotated[list[Annotated[str, Field(min_length=1, max_length=512)]], Field(max_length=16)] = Field(...)
+    losses: Annotated[list[Annotated[str, Field(min_length=1, max_length=512)]], Field(max_length=16)] = Field(...)
+    unknown_context: Annotated[list[Annotated[str, Field(min_length=1, max_length=128)]], Field(max_length=16)] = Field(...)
+    decisions: Annotated[list[Annotated[str, Field(min_length=1, max_length=512)]], Field(max_length=64)] | None = Field(None)
+
+class Reference(Contract):
+    authority: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    key: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    revision: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    profile: Annotated[str, Field(pattern='^[a-z0-9][a-z0-9.-]*(/[a-z0-9.-]+)*/[0-9]+$', max_length=128)] = Field(...)
+
 class Attachment(Contract):
     schema_: Literal['ophiolite.attachment/1'] = Field(..., alias='schema')
     attachment_id: Annotated[str, Field(pattern='^[0-9a-f]{32}$')] = Field(...)
@@ -101,10 +158,10 @@ class CurveColumnsHeader(Contract):
     representation: Literal['normalized'] = Field(...)
     curve: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
     unit: Annotated[str, Field(max_length=128)] = Field(...)
-    context: CurveContext | ResqmlCurveContext = Field(...)
+    context: CurveContext | ResqmlCurveContext | DlisCurveContext = Field(...)
     source: Reference = Field(...)
     source_sha256: Annotated[str, Field(pattern='^[0-9a-f]{64}$')] = Field(...)
-    interpretation: Interpretation | ResqmlInterpretation = Field(...)
+    interpretation: Interpretation | ResqmlInterpretation | DlisInterpretation = Field(...)
     count: Annotated[int, Field(ge=0, le=4000000)] = Field(...)
     encoding: Literal['f64le'] = Field(...)
 
@@ -115,18 +172,28 @@ class CurveContext(Contract):
     missing_value_marker: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
     missing_value_policy: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
 
+class DlisCurveContext(Contract):
+    depth_index: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    depth_unit: Annotated[str, Field(max_length=128)] = Field(...)
+    index_kind: Literal['depth', 'time'] = Field(...)
+    depth_reference: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    missing_value_policy: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+
+class DlisInterpretation(Contract):
+    reader: Literal['asset_connectors.dlis_reader/1'] = Field(...)
+    mapping: Literal['application-curve/1'] = Field(...)
+    parsing_policy: Literal['dlis-frame/1'] = Field(...)
+    null_policy: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    dlisio_version: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    frame: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    logical_file: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+
 class Interpretation(Contract):
     reader: Literal['asset_connectors.las_reader/1'] = Field(...)
     lasio_version: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
     mapping: Literal['application-curve/1'] = Field(...)
     null_policy: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
     parsing_policy: Literal['las2-strict-null/1'] = Field('las2-strict-null/1')
-
-class Reference(Contract):
-    authority: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
-    key: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
-    revision: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
-    profile: Annotated[str, Field(pattern='^[a-z0-9][a-z0-9.-]*(/[a-z0-9.-]+)*/[0-9]+$', max_length=128)] = Field(...)
 
 class ResqmlCurveContext(Contract):
     depth_index: Literal['md'] = Field(...)
@@ -152,7 +219,8 @@ class ScientificContext(Contract):
     axis_order: Literal['increasing', 'decreasing', 'unordered', 'insufficient'] = Field(...)
     axis_duplicates: bool = Field(...)
     missing_count: Annotated[int, Field(ge=0, le=4000000)] = Field(...)
-    missing_value_marker: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    missing_value_marker: Annotated[str, Field(min_length=1, max_length=512)] | None = Field(None)
+    index_kind: Literal['depth', 'time'] | None = Field(None)
     quantity: Annotated[str, Field(min_length=1, max_length=512)] | None = Field(None)
     quantity_status: Literal['suggested', 'declared'] | None = Field(None)
     read: Literal['windows'] | None = Field(None)
@@ -168,10 +236,10 @@ class ApplicationCurve(Contract):
     values: Annotated[list[float | None], Field(max_length=100000)] = Field(...)
     curve: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
     unit: Annotated[str, Field(max_length=128)] = Field(...)
-    context: CurveContext = Field(...)
+    context: CurveContext | DlisCurveContext = Field(...)
     source: Reference = Field(...)
     source_sha256: Annotated[str, Field(pattern='^[0-9a-f]{64}$')] = Field(...)
-    interpretation: Interpretation = Field(...)
+    interpretation: Interpretation | DlisInterpretation = Field(...)
 
 class Curvewindow(Contract):
     schema_: Literal['ophiolite.curve-window/1'] = Field(..., alias='schema')
@@ -297,13 +365,6 @@ class FeatureField(Contract):
     name: Annotated[str, Field(min_length=1, max_length=128)] = Field(...)
     source_name: Annotated[str, Field(min_length=1, max_length=128)] = Field(...)
     kind: Literal['text', 'integer', 'number', 'date', 'boolean'] = Field(...)
-
-class Fidelity(Contract):
-    status: Literal['assessed'] = Field(...)
-    preserved: Annotated[list[Annotated[str, Field(min_length=1, max_length=512)]], Field(max_length=16)] = Field(...)
-    losses: Annotated[list[Annotated[str, Field(min_length=1, max_length=512)]], Field(max_length=16)] = Field(...)
-    unknown_context: Annotated[list[Annotated[str, Field(min_length=1, max_length=128)]], Field(max_length=16)] = Field(...)
-    decisions: Annotated[list[Annotated[str, Field(min_length=1, max_length=512)]], Field(max_length=64)] | None = Field(None)
 
 class Geometry(Contract):
     type: Literal['Point', 'MultiPoint', 'LineString', 'MultiLineString', 'Polygon', 'MultiPolygon'] = Field(...)
@@ -696,8 +757,8 @@ class ScientificAsset(Contract):
     custodian: Annotated[str, Field(min_length=1, max_length=512)] | None = Field(...)
     source_reference: Reference | None = Field(...)
     profile: Annotated[str, Field(pattern='^[a-z0-9][a-z0-9.-]*(/[a-z0-9.-]+)*/[0-9]+$', max_length=128)] = Field(...)
-    scientific: ScientificContext | TopsContext | TrajectoryContext | GridContext | MeshContext | PointColumnsContext | PolylineContext | SeismicContext | RecipePointContext | WellLocationContext | WaveletContext | ModelSectionContext | SeismicSectionContext | TimeDepthContext | FeatureContext | TableFileContext | WellPathContext | WellSetContext | WellResidualContext | SeismicLineContext | NativeSeismicContext | PublishedSeismicContext = Field(...)
-    interpretation: Interpretation | TypedInterpretation | RecipeInterpretation | PackageInterpretation | TableInterpretation | PetrelPackageInterpretation = Field(...)
+    scientific: ScientificContext | TopsContext | TrajectoryContext | GridContext | MeshContext | PointColumnsContext | PolylineContext | SeismicContext | RecipePointContext | WellLocationContext | WaveletContext | ModelSectionContext | SeismicSectionContext | TimeDepthContext | FeatureContext | TableFileContext | WellPathContext | WellSetContext | WellResidualContext | SeismicLineContext | NativeSeismicContext | PublishedSeismicContext | AssumedPathsContext = Field(...)
+    interpretation: Interpretation | TypedInterpretation | RecipeInterpretation | PackageInterpretation | TableInterpretation | PetrelPackageInterpretation | AssumedPathsInterpretation | DlisInterpretation = Field(...)
     interpretation_evidence: Literal['live', 'recorded', 'recorded-differs', 'not-recorded'] = Field('live')
     recorded_interpretation: RecordedInterpretation | None = Field(None)
     representations: Annotated[list[Representation], Field(min_length=2, max_length=8)] = Field(...)
@@ -726,6 +787,7 @@ class Acquisition(Contract):
     read_by: ReadBy | None = Field(None)
     sourced_by: SourcedBy | None = Field(None)
     listed_in: ListedIn | None = Field(None)
+    converted_by: ConvertedBy | None = Field(None)
 
 class ArrayNode(Contract):
     type: Literal['array'] = Field(...)
@@ -734,6 +796,25 @@ class ArrayNode(Contract):
 class BooleanLeaf(Contract):
     type: Literal['boolean'] = Field(...)
     value: bool = Field(...)
+
+class Compression(Contract):
+    method: Literal['None', 'RLE', 'Zip', 'WaveletLossless', 'WaveletNormalizeBlockLossless', 'Wavelet', 'WaveletNormalizeBlock'] = Field(...)
+    tolerance: float | None = Field(...)
+    lossy: bool = Field(...)
+
+class ConvertedBy(Contract):
+    reader: Literal['asset_connectors.openvds_reader/1'] = Field(...)
+    library: ConvertedLibrary = Field(...)
+    original: ReadOriginal = Field(...)
+    kept: Annotated[str, Field(pattern='^[0-9a-f]{64}$')] = Field(...)
+    compression: Compression = Field(...)
+    channel: Annotated[str, Field(min_length=1, max_length=256)] = Field(...)
+    not_read: Annotated[list[Annotated[str, Field(min_length=1, max_length=256)]], Field(max_length=64)] = Field(...)
+    stated: dict[str, Annotated[str, Field(max_length=8000)]] = Field(...)
+
+class ConvertedLibrary(Contract):
+    name: Literal['openvds'] = Field(...)
+    version: Annotated[str, Field(min_length=1, max_length=40)] = Field(...)
 
 class DerivationDisplay(Contract):
     method: Annotated[str, Field(min_length=1, max_length=120)] = Field(...)
@@ -876,6 +957,7 @@ class ImportOrigin(Contract):
     exporter: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
     read_by: ReadBy | None = Field(None)
     sourced_by: SourcedBy | None = Field(None)
+    converted_by: ConvertedBy | None = Field(None)
 
 class IntegerLeaf(Contract):
     type: Literal['integer'] = Field(...)
@@ -2135,7 +2217,7 @@ class BundleAssetV2(Contract):
     stated_parent_visibility: Literal['complete', 'restricted'] = Field(None)
     omissions: list[str] = Field(...)
     losses: list[str] = Field(...)
-    type: Literal['well-log', 'well-tops', 'trajectory', 'regular-grid-surface', 'triangulated-surface', 'point-set', 'polyline-set', 'seismic-slice', 'wavelet', 'model-section', 'seismic-section', 'time-depth', 'feature-set', 'well-table'] = Field(...)
+    type: Literal['well-log', 'well-tops', 'trajectory', 'regular-grid-surface', 'triangulated-surface', 'point-set', 'polyline-set', 'seismic-slice', 'wavelet', 'model-section', 'seismic-section', 'time-depth', 'feature-set', 'well-table', 'seismic-volume', 'well-path', 'dlis-well-log'] = Field(...)
     relationships: BundleAssetV2Relationships = Field(None)
     original: BundleAssetV2Original = Field(None)
     slices: Annotated[list[BundleSliceV2], Field(min_length=1, max_length=64)] = Field(None)
@@ -2182,6 +2264,49 @@ class BundlePackageV2(Contract):
     members: Annotated[list[BundlePackageMemberV2], Field(min_length=1, max_length=8)] = Field(...)
     recipe: None | BundleRecipePinV2 = Field(...)
     interpretation: None | Annotated[str, Field(pattern='^assets/[0-9]{1,3}/[A-Za-z0-9._-]{1,120}$')] = Field(...)
+
+class DataAssets(Contract):
+    project: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    as_of: Annotated[str, Field(pattern='^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$')] = Field(...)
+    rows: Annotated[list[DataAssetRow], Field(max_length=100)] = Field(...)
+    next: Annotated[str, Field(min_length=1, max_length=1024)] | None = Field(...)
+    display: DataAssetDisplay = Field(...)
+
+class DataAssetDisplay(Contract):
+    member_names: dict[str, Annotated[str, Field(min_length=1, max_length=512)]] = Field(None)
+
+class DataAssetRow(Contract):
+    asset_id: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    authority: Literal['managed', 'native', 'retained'] = Field(...)
+    revision: Annotated[str, Field(max_length=512)] = Field(...)
+    profile: Annotated[str, Field(min_length=1, max_length=512)] | None = Field(...)
+    kind: Annotated[str, Field(min_length=1, max_length=512)] | None = Field(...)
+    name: Annotated[str, Field(min_length=1, max_length=512)] | None = Field(...)
+    updated_by: Annotated[str, Field(min_length=1, max_length=512)] | None = Field(...)
+    updated_at: Annotated[str, Field(pattern='^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$')] | None = Field(...)
+    problem: Literal['name-not-recorded', 'not-recorded', 'restricted-author'] | None = Field(...)
+
+class DataAssetProfile(Contract):
+    profile: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    items: Annotated[int, Field(ge=1)] = Field(...)
+    updated_by: Annotated[str, Field(min_length=1, max_length=512)] | None = Field(...)
+    updated_at: Annotated[str, Field(pattern='^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$')] | None = Field(...)
+
+class DataAssetSummary(Contract):
+    project: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    as_of: Annotated[str, Field(pattern='^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?Z$')] = Field(...)
+    profiles: list[DataAssetProfile] = Field(...)
+    wells: Annotated[int, Field(ge=0)] = Field(...)
+    wellbores: Annotated[int, Field(ge=0)] = Field(...)
+    display: DataAssetDisplay = Field(...)
+
+class DataAssetsRequest(Contract):
+    project_id: Annotated[str, Field(min_length=1, max_length=200)] = Field(...)
+    limit: Annotated[int, Field(ge=1, le=100)] = Field(20)
+    cursor: Annotated[str, Field(min_length=1, max_length=1024)] | None = Field(None)
+
+class DataAssetSummaryRequest(Contract):
+    project_id: Annotated[str, Field(min_length=1, max_length=200)] = Field(...)
 
 class ChainDue(Contract):
     schema_: Literal['ophiolite.chain-due/1'] = Field(..., alias='schema')
@@ -2789,6 +2914,8 @@ class AssociatedEntityRevision(Contract):
     osdu_kind_reason: Annotated[str, Field(min_length=1, max_length=512)] | None = Field(None)
     origin: Literal['source-reference', 'retained-capture', 'managed-derived'] | None = Field(None)
     curves: Annotated[list[ItemCurve], Field(max_length=64)] | None = Field(None)
+    assumed_path: AssumedPath | None = Field(None)
+    superseded_by: Replacement | None = Field(None)
     entity: EntityRef = Field(...)
 
 class AssociatedRevision(Contract):
@@ -2802,6 +2929,8 @@ class AssociatedRevision(Contract):
     osdu_kind_reason: Annotated[str, Field(min_length=1, max_length=512)] | None = Field(None)
     origin: Literal['source-reference', 'retained-capture', 'managed-derived'] | None = Field(None)
     curves: Annotated[list[ItemCurve], Field(max_length=64)] | None = Field(None)
+    assumed_path: AssumedPath | None = Field(None)
+    superseded_by: Replacement | None = Field(None)
 
 class Association(Contract):
     assertion_id: Annotated[str, Field(pattern='^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$')] = Field(...)
@@ -2825,6 +2954,10 @@ class ItemCurve(Contract):
     quantity: Annotated[str, Field(min_length=1, max_length=512)] | None = Field(...)
     quantity_status: Literal['suggested', 'declared'] | None = Field(...)
     family: Annotated[str, Field(min_length=1, max_length=512)] | None = Field(...)
+
+class Replacement(Contract):
+    asset_id: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
+    revision: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
 
 class SourceRevision(Contract):
     asset_id: Annotated[str, Field(min_length=1, max_length=512)] = Field(...)
@@ -5111,6 +5244,15 @@ WorkTurn = Annotated[ShapeTurn | ValuesTurn, Field(discriminator='mode')]
 
 ActivityItem.model_rebuild()
 ActivityItemPlace.model_rebuild()
+AssumedPaths.model_rebuild()
+AssumedPath.model_rebuild()
+AssumedPathBasis.model_rebuild()
+AssumedPathsContext.model_rebuild()
+AssumedPathsInterpretation.model_rebuild()
+AssumedPathsLineage.model_rebuild()
+AssumedPathsSource.model_rebuild()
+Fidelity.model_rebuild()
+Reference.model_rebuild()
 Attachment.model_rebuild()
 AttachmentActor.model_rebuild()
 AttachmentVersion.model_rebuild()
@@ -5125,8 +5267,9 @@ AttachmentReadRequest.model_rebuild()
 AttachmentWithdrawRequest.model_rebuild()
 CurveColumnsHeader.model_rebuild()
 CurveContext.model_rebuild()
+DlisCurveContext.model_rebuild()
+DlisInterpretation.model_rebuild()
 Interpretation.model_rebuild()
-Reference.model_rebuild()
 ResqmlCurveContext.model_rebuild()
 ResqmlInterpretation.model_rebuild()
 ScientificContext.model_rebuild()
@@ -5145,7 +5288,6 @@ FeatureSet.model_rebuild()
 Feature.model_rebuild()
 FeatureContext.model_rebuild()
 FeatureField.model_rebuild()
-Fidelity.model_rebuild()
 Geometry.model_rebuild()
 PackageInterpretation.model_rebuild()
 TypedInterpretation.model_rebuild()
@@ -5193,6 +5335,9 @@ ScientificAsset.model_rebuild()
 Acquisition.model_rebuild()
 ArrayNode.model_rebuild()
 BooleanLeaf.model_rebuild()
+Compression.model_rebuild()
+ConvertedBy.model_rebuild()
+ConvertedLibrary.model_rebuild()
 DerivationDisplay.model_rebuild()
 DerivationDisplayV2.model_rebuild()
 DerivationInfo.model_rebuild()
@@ -5379,6 +5524,13 @@ BundleSliceV2.model_rebuild()
 BundlePackageMemberV2.model_rebuild()
 BundleRecipePinV2.model_rebuild()
 BundlePackageV2.model_rebuild()
+DataAssets.model_rebuild()
+DataAssetDisplay.model_rebuild()
+DataAssetRow.model_rebuild()
+DataAssetProfile.model_rebuild()
+DataAssetSummary.model_rebuild()
+DataAssetsRequest.model_rebuild()
+DataAssetSummaryRequest.model_rebuild()
 ChainDue.model_rebuild()
 ChainDueLine.model_rebuild()
 ChainDueTrigger.model_rebuild()
@@ -5484,6 +5636,7 @@ Association.model_rebuild()
 EntityRef.model_rebuild()
 Evidence.model_rebuild()
 ItemCurve.model_rebuild()
+Replacement.model_rebuild()
 SourceRevision.model_rebuild()
 Entity.model_rebuild()
 Identity.model_rebuild()

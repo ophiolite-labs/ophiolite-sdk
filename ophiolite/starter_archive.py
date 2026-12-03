@@ -38,12 +38,31 @@ from .errors import MissingExtra
 from .starter import refuse, sha256, dumped, replaced
 
 REPORT, EXPORT = 'ophiolite.starter-export/1', 'ophiolite.opendtect-export/1'
+# h-pack-outline-optional: the report of an export with no outline, which says why (`outline` null, `outline_absent`);
+# written only then, so every other report stays /1 byte for byte
+REPORT2 = 'ophiolite.starter-export/2'
+ABSENT_REASONS = ('not-converted',)
+OUTLINE_ABSENT = '%s is kept as stated but is not converted to longitude and latitude, so no outline from the data is drawn.'  # OSD's report sentence
 NATIVE_EXPORT = 'ophiolite.opendtect-export/2'  # E140 s1 (D-K): an export holding an 8-bit cube; every cube entry names its form
 NATIVE_CARD = 'C 5 OPHIOLITE 8-BIT CODES; UNDEFINED '  # card 5 of a format 8 cube, then -128 or NONE
 FOLDER = {k.key: k.folder for k in starter_kinds.CATALOGUE}  # E137 s0 D-01: KINDS, the kinds this SDK reads back, follows READERS
 VOLUME_KINDS, VOLUME_TOPICS = ('seismic-3d', 'horizons', 'seismic-2d'), ('crs', 'domain', 'units', 'nulls')  # E137 s1 D-3: a line's decisions are a volume's
 FAULT_TOPICS, FAULT_UNIT = ('crs', 'domain', 'units'), 's'  # E137 s2 D-5: a fault's coordinate z is in seconds (M-1a), whatever the survey's zunit
-NULLS = {'seismic-3d': 'non-finite refused', 'horizons': 'undefined omitted', 'seismic-2d': 'non-finite refused'}
+NULLS = {'seismic-3d': 'non-finite refused', 'horizons': 'undefined left empty', 'seismic-2d': 'non-finite refused'}
+# h-cube-nulls-stated C1 (16a): a 3D horizon keeps every node with z empty (`export.write_horizon`); a 2D horizon's
+# line omits its undefined picks (`export.write_horizon2d_line`). The words are what the file holds.
+HORIZON_2D_NULLS = 'undefined omitted'
+HORIZON_UNDEFINED = ('The export of horizon %s does not say how many of its nodes hold no value; export it again with this '
+                     'version of the connector.')
+HORIZON_EMPTY = '%s has %d rows with z empty; export.json says %d.'
+# h-cube-nulls-stated C3: the person's choice for a cube's positions without a trace, as the connector takes it
+# (`ophiolite_opendtect.export` NULLS_LEFT_OUT, NULLS_EDGE_CUT); the export says per cube which one it applied
+NULLS_LEFT_OUT = 'positions without a trace left out'
+NULLS_EDGE_CUT = 'positions without a trace left out; edge lines without a trace cut'
+NULLS_CHOSEN = ('Decision nulls for %s says “%s”, which only the person can choose: state it as chosen, with a note saying '
+                'why.')
+NULLS_STATED = 'export.json does not state the positions without a trace of %s (absent, source_axes and nulls, of their form).'
+SPARSE_CARD = 'C 7 OPHIOLITE POSITIONS WITHOUT A TRACE '  # the connector's card 7 of a cube with positions left out
 INPUT, ARCHIVE, OUTLINE_INPUT = ('name', 'file', 'sha256', 'bytes', 'held', 'archive'), ('survey', 'log_step', 'outline_input'), ('name', 'url', 'sha256')
 MEMBERS, UNCOMPRESSED = 200_000, 8 << 30  # D7 extraction bounds
 STALE, TIMEOUT = 24 * 3600, 7200
@@ -268,6 +287,10 @@ TD_ROW = 'The time-depth model of %s: %s No repair was applied.'  # the profile'
 TD_TOO_LARGE = 'The time-depth model of %s would be larger than 16 MiB written; a starter pack cannot hold it.'
 TOPS_NO_PATH = "The well tops of %s need the well's path in the pack: list %s under wellbore-paths too."  # E137 s4 D-4
 OUTLINE_NO_CRS = 'The survey states no coordinate system, so the outline cannot place the %d cubes, wells and 2D lines this pack holds.'  # E137 s6a D-2
+OUTLINE_UNCONVERTED = ('The survey\'s coordinate system %s is not one Ophiolite converts to longitude and latitude, so the pack\'s outline '
+                       'cannot place its cubes, wells or lines.')  # h-survey-crs-send C3 (the supervisor's sentence)
+CHOSEN_CRS = ('A coordinate system is stated to the export only when every crs decision is chosen, with one value; this pack\'s crs '
+              'decisions are not. Choose one system for every object, each with its note, or take every crs from the data.')  # h-survey-crs-stated C2
 TOPS_HEADER = 'name,md'
 HOW_TD = 'the archive file %s, columns %s (depth) and %s (time) from header line %d, written as time-depth-csv/1 depth,time, the text unchanged'
 
@@ -385,12 +408,44 @@ def converted(work, stage, specs):
 
 # --- the connector (a separate process) -----------------------------------------------------------------------------
 
-def exported(python, root, survey, stage, objects, step, timeout, instance=None):
+def chosen_crs(defn):
+    """h-survey-crs-stated C2: the one system every crs decision chose, stated to the export as `--crs` (the connector
+    uses it only when OpendTect's survey settings name none); None when no crs decision is chosen. A chosen crs beside
+    another value or a crs from the publisher or the data is refused, before anything is extracted."""
+    crs = [d for d in defn.get('decisions', ()) if d['topic'] == 'crs']  # a test's stub definition may carry none
+    if not any(d['source'] == 'chosen' for d in crs): return None
+    if any(d['source'] != 'chosen' for d in crs) or len({d['value'] for d in crs}) != 1: refuse(CHOSEN_CRS + NOTHING)
+    return crs[0]['value']
+
+
+def effective_crs(survey):
+    """h-survey-crs-stated C2: the system the export's positions are in: the survey's own, else the one stated at
+    export (`stated_crs`); None when neither. The survey fact itself is never rewritten."""
+    return survey.get('crs') or survey.get('stated_crs') or None
+
+
+def chosen_nulls(defn):
+    """h-cube-nulls-stated C3: {cube: choice} of every cube whose nulls decision leaves positions without a trace out,
+    stated to the export as `--nulls`; each cube its own decision. Such a value is the person's adaptation, so it must
+    be chosen, with its note; from the publisher or the data it is refused, before anything is extracted."""
+    cubes = {i for c in defn['contents'] if c['kind'] == 'seismic-3d' for i in c['ids']}
+    out = {}
+    for d in defn.get('decisions', ()):  # a test's stub definition may carry none
+        if d['topic'] != 'nulls' or d['subject'] not in cubes or d['value'] not in (NULLS_LEFT_OUT, NULLS_EDGE_CUT): continue
+        if d['source'] != 'chosen': refuse(NULLS_CHOSEN % (d['subject'], d['value']) + NOTHING)
+        out[d['subject']] = d['value']
+    return out
+
+
+def exported(python, root, survey, stage, objects, step, timeout, instance=None, stated=None, nulls=None):
     """Run the OpendTect connector's exporter; its export.json, of its form. E142 s2a (D-I): INSTANCE, when given, is
-    passed as `--instance` (this run's producer id); the survey facts' `instance` and `container` are read when present."""
+    passed as `--instance` (this run's producer id); the survey facts' `instance` and `container` are read when present.
+    h-survey-crs-stated C2: STATED, when given, is passed as `--crs`. h-cube-nulls-stated C3: NULLS (`chosen_nulls`),
+    when given, as `--nulls`."""
     argv = [python, '-m', 'ophiolite_opendtect.export', str(root), survey, str(stage), '--objects', json.dumps(objects), '--log-step', repr(float(step)),
             '--forms', 'int8',  # E140 s3 C5 (D-S): a cube of 8-bit codes is written as format 8; any other value restarts it as format 5
-            *(['--instance', instance] if instance is not None else [])]
+            *(['--instance', instance] if instance is not None else []), *(['--crs', stated] if stated is not None else []),
+            *(['--nulls', json.dumps(nulls, sort_keys=True)] if nulls else [])]
     try: done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
     except OSError: refuse('The OpendTect connector interpreter %s cannot be started.' % python + NOTHING)
     except subprocess.TimeoutExpired: refuse('The export did not finish within %d seconds.' % timeout + NOTHING)
@@ -407,7 +462,24 @@ def exported(python, root, survey, stage, objects, step, timeout, instance=None)
             or not isinstance(doc['survey'], dict) or not isinstance(doc['cubes'], dict) or not isinstance(doc['wells'], dict) or not isinstance(doc['not_read'], list):
         refuse('The export wrote no export.json of its form (%s).' % EXPORT + NOTHING)
     forms(doc)
+    for f in doc['files']: sparse_stated(f)
     return doc
+
+
+def sparse_stated(f):
+    """h-cube-nulls-stated C3: a cube entry (export.json or the report) states positions without a trace as `absent`
+    (how many are left out of its written grid), `source_axes` (the axes asked for; the written ones lie within them)
+    and `nulls` (the choice applied), all three or none. Returns the number left out (0 without them)."""
+    keys = {'absent', 'source_axes', 'nulls'} & set(f)
+    if not keys: return 0
+    a, s, axes = f.get('absent'), f.get('source_axes'), f.get('axes')
+    if f.get('kind') != 'seismic-3d' or len(keys) != 3 or type(a) is not int or a < 0 or f.get('nulls') not in (NULLS_LEFT_OUT, NULLS_EDGE_CUT) \
+            or not isinstance(s, dict) or not isinstance(axes, dict) or set(s) != {'inline', 'crossline', 'z'} or s['z'] != axes.get('z') \
+            or not all(ranges(s[k]) and ranges(axes.get(k)) and s[k][2] == axes[k][2] and s[k][0] <= axes[k][0] and axes[k][1] <= s[k][1]
+                       and (axes[k][0] - s[k][0]) % s[k][2] == 0 for k in ('inline', 'crossline')) \
+            or (s == axes) != (f['nulls'] == NULLS_LEFT_OUT) or (f['nulls'] == NULLS_LEFT_OUT and a == 0):
+        refuse(NULLS_STATED % f.get('path') + NOTHING)
+    return a
 
 
 def native(f):
@@ -466,14 +538,16 @@ def differs(f, what):
     refuse('%s does not hold what export.json states: %s.' % (f['path'], what) + NOTHING)
 
 
-def scanned(path, name, each, native=False, undefined_code=None):
+def scanned(path, name, each, native=False, undefined_code=None, absent=0):
     """D3's SEG-Y, read here and only in this form: rev 1, format 5, big-endian, fixed trace length, no extended
     headers, scalar -100, one delay and interval on every trace, inline-major traces on a full grid of finite samples.
     EACH(inline, crossline, x, y, samples) is called per trace in file order (x and y in hundredths, the samples as the
     file's big-endian bytes). Returns the axes read; NAME is the file's path in the refusal. E140 s1 (D-K): NATIVE reads
-    format 8 instead (one byte a code, every code a sample), card 5 naming UNDEFINED_CODE."""
+    format 8 instead (one byte a code, every code a sample), card 5 naming UNDEFINED_CODE. h-cube-nulls-stated C3:
+    ABSENT (export.json's, above 0) reads a format 5 cube with that many positions without a trace: card 7 says so, the
+    traces are strictly inline-major and the grid is the one their lines span (`Sparse`)."""
     def bad(what): refuse('%s is not the SEG-Y the export writes: %s.' % (name, what) + NOTHING)
-    grid, delay = Grid(), None
+    grid, delay = (Sparse() if absent else Grid()), None
     with open(path, 'rb') as stream:
         text = stream.read(3200)
         binary = stream.read(400)
@@ -483,6 +557,8 @@ def scanned(path, name, each, native=False, undefined_code=None):
         if (code, revision, fixed, extended) != (8 if native else 5, 0x0100, 1, 0) or not count or not interval: bad('format %d, revision %#x, fixed-length flag %d' % (code, revision, fixed))
         card = (NATIVE_CARD + ('NONE' if undefined_code is None else str(undefined_code))).ljust(80).encode('ascii')
         if native and text[320:400] != card: bad('card 5 does not state the code for no value export.json gives (%s)' % undefined_code)
+        if absent and (native or text[480:560] != (SPARSE_CARD + str(absent)).ljust(80).encode('ascii')):
+            bad('card 7 does not state the %d positions without a trace export.json gives' % absent)
         length = 240 + (1 if native else 4) * count
         size = os.fstat(stream.fileno()).st_size - 3600
         if size <= 0 or size % length: bad('the traces are not of one fixed length')
@@ -498,8 +574,30 @@ def scanned(path, name, each, native=False, undefined_code=None):
             grid.add(i, c)
             each(i, c, x, y, t[240:])
     ia, ca = grid.axes()
-    if ia is None: bad('the traces are not a full inline-major grid')
+    if ia is None: bad('the traces are not a full inline-major grid' if not absent else 'the traces are not inline-major on one regular grid')
+    if absent and len(steps(ia)) * len(steps(ca)) - grid.traces != absent:
+        bad('its grid has %d positions without a trace, not %d' % (len(steps(ia)) * len(steps(ca)) - grid.traces, absent))
     return {'inline': ia, 'crossline': ca, 'z': [delay, interval, count]}
+
+
+class Sparse:
+    """h-cube-nulls-stated C3: `scanned`'s grid check for a cube with positions without a trace: (inline, crossline)
+    strictly increasing, inline-major; the axes are those of the distinct inlines and crosslines present, each evenly
+    spaced (as `axis` requires). Holds the distinct line numbers only, never a trace."""
+
+    def __init__(self):
+        self.last, self.inlines, self.crosslines, self.traces, self.broken = None, [], set(), 0, False
+
+    def add(self, i, c):
+        if self.last is not None and (i, c) <= self.last: self.broken = True
+        if not self.inlines or self.inlines[-1] != i: self.inlines.append(i)
+        self.crosslines.add(c)
+        self.last, self.traces = (i, c), self.traces + 1
+
+    def axes(self):
+        if self.broken or not self.traces: return None, None
+        ia, ca = axis(self.inlines), axis(sorted(self.crosslines))
+        return (ia, ca) if ia is not None and ca is not None else (None, None)
 
 
 class Grid:
@@ -552,26 +650,39 @@ def read_cube(path, f):
     axes read must then equal those)."""
     native = f.get('form') == 'int8'  # E140 s1 (D-K): read as format 8, hashed after native_form.head
     digest = hashlib.sha256(native_form.head(f['kind'], f['object'], f['axes'], f['undefined_code']) if native else head(f['kind'], f['object'], f['axes']))
+    absent = sparse_stated(f)
+    if absent:  # h-cube-nulls-stated C3: a first pass marks the traces on export.json's grid; the mask (1 = none) follows the header
+        il, cl = f['axes']['inline'], f['axes']['crossline']
+        width = len(steps(cl))
+        held = bytearray(len(steps(il)) * width)
+        def mark(i, c, x, y, samples):
+            a, b = (i - il[0]) // il[2], (c - cl[0]) // cl[2]
+            if (i - il[0]) % il[2] or (c - cl[0]) % cl[2] or not (0 <= a < len(held) // width and 0 <= b < width): differs(f, 'a trace off its axes')
+            held[a * width + b] = 1
+        scanned(path, f['path'], mark, absent=absent)
+        digest.update(mask([not h for h in held]))
     axes = scanned(path, f['path'], lambda i, c, x, y, samples: digest.update(struct.pack('>iiqq', i, c, x, y) + samples),
-                   native, f.get('undefined_code'))
+                   native, f.get('undefined_code'), absent)
     return axes, digest.hexdigest()
 
 
-def cube_inline(path, name, pick, undefined_code=False):
+def cube_inline(path, name, pick, undefined_code=False, absent=0):
     """E129 (e) D1: the trace headers and one inline of D3's SEG-Y at PATH, read with the same checks (`scanned`).
     PICK(axes) names the inline once the axes are known. Returns (axes, headers, inline, samples): headers
     [(inline, crossline, x, y)] of every trace with x and y in coordinate units (the scalar -100 applied), samples
     [[float32 values as floats] per crossline of that inline, in crossline order]. The file is read twice (headers, then
     the inline), so only one inline is ever held. E140 s3 C5 (D-S): with UNDEFINED_CODE given (-128 or None) the file
-    is a native cube, read as format 8 and each code decoded by `native_form` (NaN where it means no value)."""
+    is a native cube, read as format 8 and each code decoded by `native_form` (NaN where it means no value).
+    h-cube-nulls-stated C3: ABSENT as `scanned` takes it; SAMPLES then hold the inline's traces only, in the order of
+    the headers of that inline (a position without a trace has neither)."""
     headers, line = [], []
     native = undefined_code is not False
     code = undefined_code if native else None
-    axes = scanned(path, name, lambda i, c, x, y, samples: headers.append((i, c, x / 100, y / 100)), native, code)
+    axes = scanned(path, name, lambda i, c, x, y, samples: headers.append((i, c, x / 100, y / 100)), native, code, absent)
     inline = pick(axes)
     count = axes['z'][2]
     decode = (lambda samples: native_form.values(samples, code)) if native else (lambda samples: list(struct.unpack('>%df' % count, samples)))
-    again = scanned(path, name, lambda i, c, x, y, samples: line.append(decode(samples)) if i == inline else None, native, code)
+    again = scanned(path, name, lambda i, c, x, y, samples: line.append(decode(samples)) if i == inline else None, native, code, absent)
     if again != axes: refuse('%s changed while it was read.' % name + NOTHING)
     return axes, headers, inline, line
 
@@ -585,6 +696,7 @@ def read_horizon(path, f):
     lines = Path(path).read_text(encoding='ascii').splitlines()
     if not lines or lines[0] != HORIZON_HEADER: refuse('%s does not start %s.' % (f['path'], HORIZON_HEADER) + NOTHING)
     if len(lines) - 1 != len(grid): refuse('%s has %d rows; its grid has %d nodes.' % (f['path'], len(lines) - 1, len(grid)) + NOTHING)
+    if type(f.get('undefined')) is not int or f['undefined'] < 0: refuse(HORIZON_UNDEFINED % f['object'] + NOTHING)  # h-cube-nulls-stated C1
     defined, body = [], bytearray()
     for line, node in zip(lines[1:], grid):
         parts = line.split(',')
@@ -596,6 +708,7 @@ def read_horizon(path, f):
         except (ValueError, OverflowError, struct.error): refuse('%s has a row not of the form x,y,z,inline,crossline on the grid, in order: %r.' % (f['path'], line) + NOTHING)
         defined.append(z is not None)
         if z is not None: body += struct.pack('>iiqqf', i, c, x, y, z)
+    if defined.count(False) != f['undefined']: refuse(HORIZON_EMPTY % (f['path'], defined.count(False), f['undefined']) + NOTHING)
     return axes, hashlib.sha256(head(f['kind'], f['object'], axes) + mask(defined) + bytes(body)).hexdigest()
 
 
@@ -837,7 +950,7 @@ def agreed(defn, doc, agreements=None):
     the survey's and its units metres. E137 s0 (R2-3): AGREEMENTS, {kind: (topics, survey -> {topic: value})}, is a
     test's stub-kind path; no kind of the module has one."""
     values, s = defn['values'], doc['survey']
-    s = {**s, 'crs': s.get('crs') or starter_kinds.NONE_STATED}  # E137 s6a D-2: missing or empty, the survey states none
+    s = {**s, 'crs': effective_crs(s) or starter_kinds.NONE_STATED}  # E137 s6a D-2: missing or empty, the survey states none; h-survey-crs-stated C2: else the stated one
     domain = {'twt': 'time', 'depth': 'depth'}.get(s.get('zdomain'))
     for c in defn['contents']:
         for oid in c['ids']:
@@ -851,6 +964,11 @@ def agreed(defn, doc, agreements=None):
                 if c['kind'] == 'seismic-2d' and (domain, s.get('zunit')) != ('time', 'ms'):  # E137 s1 R1-1: lines in time (ms) only
                     refuse(starter.LINE_DOMAIN % (s.get('zdomain'), s.get('zunit')) + NOTHING)
                 want = {'crs': s.get('crs'), 'domain': domain, 'units': s.get('zunit'), 'nulls': NULLS[c['kind']]}
+                if c['kind'] == 'horizons' and any(f['kind'] == 'horizons' and f['object'] == oid and f.get('form') == '2d' for f in doc.get('files') or ()):
+                    want['nulls'] = HORIZON_2D_NULLS  # h-cube-nulls-stated C1: the form the export wrote
+                if c['kind'] == 'seismic-3d':  # h-cube-nulls-stated C3: the choice the export applied to this cube, else today's words
+                    want['nulls'] = next((f.get('nulls') for f in doc.get('files') or () if f['kind'] == 'seismic-3d' and f['object'] == oid
+                                          and 'nulls' in f), NULLS['seismic-3d'])
             else:
                 want = {'crs': s.get('crs'), 'units': 'm'}
             for topic, value in want.items():
@@ -861,18 +979,36 @@ def agreed(defn, doc, agreements=None):
 
 # --- outline (D6) ---------------------------------------------------------------------------------------------------
 
+def convertible():
+    """{code: system} of the packaged `ophiolite.coordinate-systems/1` (h-survey-crs-send C3)."""
+    from .targets import _systems
+    return _systems()
+
+
+def absence(survey):
+    """h-pack-outline-optional C2: the report's `outline_absent` for a survey whose system is declared, not converted."""
+    crs = effective_crs(survey)
+    return {'reason': 'not-converted', 'crs': crs, 'sentence': OUTLINE_ABSENT % convertible()[crs]['name']}
+
+
 def outline(defn, doc, licence, stage=None):
     """OSD outline/3: per cube one survey-3d polygon through its four corners in perimeter order, closed; per well
     one wellbore point at its head; WGS84 longitude first, 9 decimals. E137 s1 D-3: per 2D line one survey-2d
     LineString through every trace position its file in STAGE holds, in file order (a Point for a one-trace line,
-    R2-10)."""
+    R2-10). h-pack-outline-optional C2: None, and no transformer, when the system is one the catalogue declares but does
+    not convert."""
     try: from pyproj import Transformer
     except ImportError: raise MissingExtra(starter.EXTRA) from None
-    crs, lines = doc['survey'].get('crs'), [f for f in doc['files'] if f['kind'] == 'seismic-2d']
+    crs, lines = effective_crs(doc['survey']), [f for f in doc['files'] if f['kind'] == 'seismic-2d']  # h-survey-crs-stated C2
     placed = len(doc['cubes']) + len(doc['wells']) + len(lines)
     t = None
     if placed:  # E137 s6a D-2: a transformer only when a feature needs a position
         if not crs: refuse(OUTLINE_NO_CRS % placed + NOTHING)
+        # h-survey-crs-send C3: only a system the catalogue converts, so no position is placed by an operation nobody stated
+        system = convertible().get(crs) or {}
+        if system.get('declarable') and not system.get('convertible'):  # h-pack-outline-optional C2: kept as stated, no outline
+            return None
+        if not system.get('convertible'): refuse(OUTLINE_UNCONVERTED % crs + NOTHING)
         try: t = Transformer.from_crs(crs, 'EPSG:4326', always_xy=True)
         except Exception: refuse('The survey\'s CRS %s is not one this computer can transform.' % crs + NOTHING)
     def at(x, y):
@@ -931,6 +1067,8 @@ def export(definition_path, out, *, catalogue, verification, custody, python=Non
     total (`--max-uncompressed-bytes`), else the 8 GiB default. E142 s2a (D-I): INSTANCE (`--instance`) is the
     connector's producer id for this export, else the installation's own."""
     defn = definition(definition_path, readers=readers, export_profile=export_profile, agreements=agreements)
+    stated = chosen_crs(defn)  # h-survey-crs-stated C2: before the evidence and any extraction
+    nulls = chosen_nulls(defn)  # h-cube-nulls-stated C3: likewise
     _, licence = evidence(defn, catalogue, verification, custody)
     path = checked_file(defn)
     python = python or os.environ.get(ENV)
@@ -947,26 +1085,30 @@ def export(definition_path, out, *, catalogue, verification, custody, python=Non
             specs = time_depth_checked(archive['archive'], defn['contents'], defn['values'], members(path))  # E137 s3 D-1: before extraction
             extracted(path, work, archive['archive']['survey'], max_uncompressed=max_uncompressed)
             objects = {c['kind']: c['ids'] for c in defn['contents']}
-            doc = exported(python, work, archive['archive']['survey'], stage, objects, archive['archive']['log_step'], timeout, instance)
+            doc = exported(python, work, archive['archive']['survey'], stage, objects, archive['archive']['log_step'], timeout, instance,
+                           **({'stated': stated} if stated else {}), **({'nulls': nulls} if nulls else {}))  # a caller's stand-in predates both
             doc['files'] += converted(work, stage, specs)  # D-4: inside work/, before it is removed
         finally:
             shutil.rmtree(work, ignore_errors=True)
         read_back(stage, doc, defn, readers=readers, export_profile=export_profile)
         agreed(defn, doc, agreements)
-        replaced(stage / 'outline.geojson', dumped(outline(defn, doc, licence, stage)))
+        drawn = outline(defn, doc, licence, stage)
+        if drawn is not None: replaced(stage / 'outline.geojson', dumped(drawn))
         derived = []  # E129 sc C1: the outline stays in the folder and the report's `outline` field, never a derived file (OSD E42)
         for f in doc['files']:
             digest, size = digest_of(stage / f['path'])
             told = specs[f['object']]['how'] if f['kind'] == 'time-depth' else HOW_2D % (f['line'], f['object']) if f.get('form') == '2d' \
                 else HOW_NATIVE % f['object'] if native(f) else (HOW if how is None else how)[f['kind']] % f['object']
             derived.append({'path': f['path'], 'sha256': digest, 'bytes': size, 'from': archive['sha256'], 'how': told})
-        report = {'format': REPORT, 'record_id': defn['record_id'], 'definition': sha256(Path(definition_path).read_bytes()),
+        report = {'format': REPORT if drawn is not None else REPORT2, 'record_id': defn['record_id'], 'definition': sha256(Path(definition_path).read_bytes()),
                   'archive': {'name': archive['name'], 'sha256': archive['sha256']}, 'survey': doc['survey'], 'derived': derived,
                   'files': [{'path': f['path'], 'kind': f['kind'], 'object': f['object'], **({'of': doc['lines'][f['object']]['of']} if f['kind'] == 'seismic-2d' else {}),
                              **({'form': '2d', 'line': f['line']} if f.get('form') == '2d' else {}),
-                             **({'form': native_form.FORM, 'undefined_code': f['undefined_code']} if native(f) else {})}  # E140 s3 C5 (D-S)
+                             **({'form': native_form.FORM, 'undefined_code': f['undefined_code']} if native(f) else {}),  # E140 s3 C5 (D-S)
+                             **({k: f[k] for k in ('axes', 'absent', 'source_axes', 'nulls')} if 'nulls' in f else {})}  # h-cube-nulls-stated C3
                             for f in doc['files']],  # E137 s1 D-3: a line's `of` (D84's M)
-                  'outline': 'outline.geojson', 'not_read': doc['not_read'], 'tools': starter.tools(),
+                  'outline': 'outline.geojson' if drawn is not None else None, **({} if drawn is not None else {'outline_absent': absence(doc['survey'])}),
+                  'not_read': doc['not_read'], 'tools': starter.tools(),
                   **({'horizons2d': doc['horizons2d']} if doc.get('horizons2d') else {})}  # E137 s6b D-2: each 2D horizon's empty lines
         replaced(folder / 'derived.json', dumped(report))
         replaced(out / 'derived.json', dumped({'export': 'exports/' + folder.name}))

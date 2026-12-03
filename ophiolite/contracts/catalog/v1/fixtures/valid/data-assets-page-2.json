@@ -1,0 +1,14 @@
+{
+  "project": "p-west",
+  "as_of": "2026-11-27T12:00:00Z",
+  "rows": [
+    {"asset_id": "a-tops", "authority": "retained", "revision": "r-tops-1", "profile": "well-tops-csv/1", "kind": "uploaded", "name": "Tops",
+     "updated_by": "ana", "updated_at": "2026-11-19T14:05:00Z", "problem": null},
+    {"asset_id": "a-table", "authority": "retained", "revision": "r-table-1", "profile": "table-csv/1", "kind": "uploaded", "name": null,
+     "updated_by": "ana", "updated_at": "2026-11-18T08:00:00Z", "problem": "name-not-recorded"},
+    {"asset_id": "n-curve", "authority": "native", "revision": "3", "profile": null, "kind": "curve", "name": "DT",
+     "updated_by": null, "updated_at": null, "problem": "not-recorded"}
+  ],
+  "next": null,
+  "display": {"member_names": {"ana": "Ana"}}
+}

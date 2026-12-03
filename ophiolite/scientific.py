@@ -1,9 +1,12 @@
 """Scientific array views. Values and their source metadata travel separately."""
 from .models.generated import Contract
-from .models.invariants import INTERPRETATION, REFERENCE, known, registry
+from .models.invariants import INTERPRETATION, REFERENCE, axis_kind, known, registry
 from .errors import AxisMismatch, MissingExtra, Refused
 
 class Axis(Contract):
+    """The index of a curve view. E225 s0: `kind` says what it measures, 'depth' or 'time' (a DLIS frame indexed by time);
+    `depth_index`, `unit` and `depth_reference` keep their names, and for a time index they are the time channel, its
+    unit and "not applicable: time index"."""
     values: list[float]
     unit: str
     unit_status: str
@@ -11,13 +14,14 @@ class Axis(Contract):
     depth_reference: str
     order: str
     duplicates: bool
+    kind: str = 'depth'
 
 class CurveMetadata(Contract):
     unit: str
     unit_status: str
     missing_count: int
     sample_count: int
-    marker: str
+    marker: str | None  # E225 s0: None for a DLIS frame's channel, which has no marker (a missing sample is null)
 
 class Descriptor(Contract):
     asset_id: str
@@ -77,6 +81,8 @@ def aligned(data):
             raise AxisMismatch(names,'unit')
         if a['depth_index']!=b['depth_index'] or a['depth_reference']!=b['depth_reference']:
             raise AxisMismatch(names,'reference')
+        if axis_kind(first_asset.scientific.model_dump())!=axis_kind(asset.scientific.model_dump()):
+            raise AxisMismatch(names,'index-kind')  # E225 s0: a time index never combines with a depth index
         if known(first['interpretation'],INTERPRETATION)!=known(value['interpretation'],INTERPRETATION):
             raise AxisMismatch(names,'interpretation')
         if (known(first['source'],REFERENCE)!=known(value['source'],REFERENCE) or
@@ -94,10 +100,11 @@ def descriptor(data):
         display_name=profiles[asset.profile]['display_name'],
         axis=Axis(values=list(view.axis),unit=view.context.depth_unit,unit_status=asset.scientific.axis_unit_status,
                   depth_index=view.context.depth_index,depth_reference=view.context.depth_reference,
-                  order=asset.scientific.axis_order,duplicates=asset.scientific.axis_duplicates),
+                  order=asset.scientific.axis_order,duplicates=asset.scientific.axis_duplicates,
+                  kind=axis_kind(asset.scientific.model_dump())),
         curves={v.curve:CurveMetadata(unit=v.unit,unit_status=a.scientific.unit_status,
                   missing_count=a.scientific.missing_count,sample_count=a.scientific.sample_count,
-                  marker=v.context.missing_value_marker) for a,v in zip(data.descriptors,data.curves)},
+                  marker=getattr(v.context,'missing_value_marker',None)) for a,v in zip(data.descriptors,data.curves)},
         interpretation=asset.interpretation.model_dump(),
         recorded_interpretation=asset.recorded_interpretation.model_dump() if asset.recorded_interpretation else None,
         evidence=data.evidence[view.curve],
@@ -118,10 +125,13 @@ def to_numpy(data):
 
 
 def to_frame(data):
+    """E225 s0: the index of a curve read from a DLIS frame is named by its kind ('depth' or 'time'); a LAS curve's
+    index stays unnamed, as before. The index channel, its unit and the reference are in `meta.axis`."""
     try:import pandas as pd
     except ImportError:raise MissingExtra("Install the pandas extra: pip install 'ophiolite[pandas]'.") from None
     array,meta=to_numpy(data)
-    frame=pd.DataFrame(array,index=meta.axis.values,columns=list(meta.curves))
+    stated=data.descriptors[0].scientific.index_kind is not None
+    frame=pd.DataFrame(array,index=pd.Index(meta.axis.values,name=meta.axis.kind,dtype='float64') if stated else meta.axis.values,columns=list(meta.curves))
     return frame,meta
 
 

@@ -1,0 +1,363 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ophiolite.dev/contracts/assets/v1/assumed-paths-schema.json",
+  "x-ophiolite": {
+    "id": "ophiolite.assumed-paths/1",
+    "version": "1.0.0",
+    "lifecycle": "preview"
+  },
+  "$defs": {
+    "AssumedPath": {
+      "additionalProperties": false,
+      "description": "One row's path: vertical from 0 to the mapped total depth, stored as given (no unit conversion).",
+      "properties": {
+        "assumed": {
+          "const": true,
+          "title": "Assumed",
+          "type": "boolean"
+        },
+        "vertical": {
+          "const": true,
+          "title": "Vertical",
+          "type": "boolean"
+        },
+        "from": {
+          "const": 0,
+          "title": "From",
+          "type": "integer"
+        },
+        "to": {
+          "exclusiveMinimum": 0,
+          "title": "To",
+          "type": "number"
+        },
+        "unit": {
+          "enum": [
+            "m",
+            "ft"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "depth_kind": {
+          "enum": [
+            "MD",
+            "TVD"
+          ],
+          "title": "Depth Kind",
+          "type": "string"
+        },
+        "depth_reference": {
+          "enum": [
+            "unknown",
+            "GL",
+            "KB",
+            "MSL"
+          ],
+          "title": "Depth Reference",
+          "type": "string"
+        },
+        "basis": {
+          "$ref": "#/$defs/AssumedPathBasis"
+        }
+      },
+      "required": [
+        "assumed",
+        "vertical",
+        "from",
+        "to",
+        "unit",
+        "depth_kind",
+        "depth_reference",
+        "basis"
+      ],
+      "title": "AssumedPath",
+      "type": "object"
+    },
+    "AssumedPathBasis": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "const": "depth",
+          "title": "Field",
+          "type": "string"
+        },
+        "column": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Column",
+          "type": "string"
+        },
+        "row": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Row",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "column",
+        "row"
+      ],
+      "title": "AssumedPathBasis",
+      "type": "object"
+    },
+    "AssumedPathsContext": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "assumed-paths",
+          "title": "Type",
+          "type": "string"
+        },
+        "rows": {
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Rows",
+          "type": "integer"
+        },
+        "fidelity": {
+          "$ref": "#/$defs/Fidelity"
+        }
+      },
+      "required": [
+        "type",
+        "rows",
+        "fidelity"
+      ],
+      "title": "AssumedPathsContext",
+      "type": "object"
+    },
+    "AssumedPathsInterpretation": {
+      "additionalProperties": false,
+      "properties": {
+        "reader": {
+          "const": "project_gateway.assumed_paths/1",
+          "title": "Reader",
+          "type": "string"
+        },
+        "mapping": {
+          "const": "assumed-paths/1",
+          "title": "Mapping",
+          "type": "string"
+        },
+        "parsing_policy": {
+          "const": "assumed-paths/1",
+          "title": "Parsing Policy",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reader",
+        "mapping",
+        "parsing_policy"
+      ],
+      "title": "AssumedPathsInterpretation",
+      "type": "object"
+    },
+    "AssumedPathsLineage": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/AssumedPathsSource"
+        },
+        "import_id": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Import Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "import_id"
+      ],
+      "title": "AssumedPathsLineage",
+      "type": "object"
+    },
+    "AssumedPathsSource": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "revision": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Revision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset_id",
+        "revision"
+      ],
+      "title": "AssumedPathsSource",
+      "type": "object"
+    },
+    "Fidelity": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "const": "assessed",
+          "title": "Status",
+          "type": "string"
+        },
+        "preserved": {
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Preserved",
+          "type": "array"
+        },
+        "losses": {
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Losses",
+          "type": "array"
+        },
+        "unknown_context": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Unknown Context",
+          "type": "array"
+        },
+        "decisions": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 64,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decisions"
+        }
+      },
+      "required": [
+        "status",
+        "preserved",
+        "losses",
+        "unknown_context"
+      ],
+      "title": "Fidelity",
+      "type": "object"
+    },
+    "Reference": {
+      "additionalProperties": false,
+      "properties": {
+        "authority": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Authority",
+          "type": "string"
+        },
+        "key": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Key",
+          "type": "string"
+        },
+        "revision": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Revision",
+          "type": "string"
+        },
+        "profile": {
+          "maxLength": 128,
+          "pattern": "^[a-z0-9][a-z0-9.-]*(/[a-z0-9.-]+)*/[0-9]+$",
+          "title": "Profile",
+          "type": "string"
+        }
+      },
+      "required": [
+        "authority",
+        "key",
+        "revision",
+        "profile"
+      ],
+      "title": "Reference",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "E220 s6: the assumed vertical paths of one wells import, by row of its retained copy. Never a survey.",
+  "properties": {
+    "schema": {
+      "const": "ophiolite.assumed-paths/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "representation": {
+      "const": "normalized",
+      "title": "Representation",
+      "type": "string"
+    },
+    "assumed": {
+      "const": true,
+      "title": "Assumed",
+      "type": "boolean"
+    },
+    "source": {
+      "$ref": "#/$defs/Reference"
+    },
+    "source_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source Sha256",
+      "type": "string"
+    },
+    "interpretation": {
+      "$ref": "#/$defs/AssumedPathsInterpretation"
+    },
+    "context": {
+      "$ref": "#/$defs/AssumedPathsContext"
+    },
+    "lineage": {
+      "$ref": "#/$defs/AssumedPathsLineage"
+    },
+    "rows": {
+      "additionalProperties": {
+        "$ref": "#/$defs/AssumedPath"
+      },
+      "maxProperties": 100000,
+      "title": "Rows",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "representation",
+    "assumed",
+    "source",
+    "source_sha256",
+    "interpretation",
+    "context",
+    "lineage",
+    "rows"
+  ],
+  "title": "AssumedPaths",
+  "type": "object"
+}

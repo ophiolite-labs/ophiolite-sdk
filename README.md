@@ -14,19 +14,22 @@ This installs the SDK from PyPI once a release is published; Python 3.10 or late
 ## Try it on this computer
 
 ```sh
-ophiolite demo --bundle f3-block.zip
+ophiolite demo
 ```
 
 This serves the F3-block bundle (public NLOG wells, logs, surveys and tops of the Dutch F3 block, and TNO DGM-deep horizons via NLOG) on this computer and prints three commands to run on it.
-The bundle is not yet downloadable; it will be once it is published.
+The first run downloads the bundle from Ophiolite's public data store, checks its SHA-256 and keeps it in ophiolite-demo/; the demo prints the sources' attribution when it starts.
+Offline, or with a bundle file you hold, run `ophiolite demo --bundle PATH`.
 For the F3-block bundle the three commands list the wells, fetch one well's whole gamma-ray curve into a new folder, and double a gamma-ray curve and publish the result with the derive-and-publish template:
 
 <!-- not-run: these are the F3 bundle's lines (its asset and revision); hosted CI runs the lines the demo prints, and the lane-host run runs this block verbatim -->
 ```sh
 ophiolite data wells list --configuration ophiolite-demo/configuration.json --credentials ophiolite-demo/credential.json
-ophiolite data fetch --asset e466c261fde739e51375ec32ec319a04ba3662eec0074bae0bf6d9745ae2d480 --revision 7d0d2c08d1c270d131cb4e0989953328fdbd5a3bd9f61c114dca5bb421bbe906 --curve GR --output ophiolite-demo/F02-01-GR --configuration ophiolite-demo/configuration.json --credentials ophiolite-demo/credential.json
+ophiolite data fetch --asset 764388188d9b77b0a859cea4c39c4d38481a531892cd12f447d564f2173abfb7 --revision 7d0d2c08d1c270d131cb4e0989953328fdbd5a3bd9f61c114dca5bb421bbe906 --curve GR --output ophiolite-demo/F02-01-GR --configuration ophiolite-demo/configuration.json --credentials ophiolite-demo/credential.json
 python ophiolite-demo/derive-and-publish/app --configuration ophiolite-demo/configuration.json --credentials ophiolite-demo/credential.json --work ophiolite-demo/work
 ```
+
+In the same folder, `ophiolite data check`, `ophiolite data get` and `ophiolite exchange send` work on the demo too, with the same `--configuration` and `--credentials`: see [exchange data between applications](https://ophiolite.dev/docs/guides/exchange-data-between-applications/).
 
 The same demo from Python: the wells, and the gamma-ray curve of the first log.
 

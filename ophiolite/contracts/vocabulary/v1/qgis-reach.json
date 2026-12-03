@@ -731,6 +731,22 @@
               "slice": null
             }
           ]
+        },
+        {
+          "profile": "dlis/1",
+          "noun": "DLIS well logs",
+          "asset_kind": "well-log",
+          "routes": [
+            {
+              "route": "features",
+              "state": "not-yet",
+              "transport": null,
+              "asset_kinds": [
+                "well-log"
+              ],
+              "slice": null
+            }
+          ]
         }
       ]
     },
@@ -809,6 +825,22 @@
         {
           "profile": "segy/3",
           "noun": "seismic cubes as published",
+          "asset_kind": "seismic-volume",
+          "routes": [
+            {
+              "route": "features",
+              "state": "not-yet",
+              "transport": null,
+              "asset_kinds": [
+                "seismic-volume"
+              ],
+              "slice": null
+            }
+          ]
+        },
+        {
+          "profile": "vds/1",
+          "noun": "OpenVDS seismic volumes",
           "asset_kind": "seismic-volume",
           "routes": [
             {

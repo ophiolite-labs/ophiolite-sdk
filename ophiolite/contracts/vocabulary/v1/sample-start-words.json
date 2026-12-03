@@ -55,6 +55,9 @@
   "trajectory": "Well paths",
   "regular-grid-surface": "Horizons",
   "well-table": "Wells",
+  "point-set": "Surfaces",
+  "seismic-volume": "Seismic",
+  "well-path": "Well paths",
   "well": "Wells",
   "wellbore": "Wellbores",
   "other": "Other data"

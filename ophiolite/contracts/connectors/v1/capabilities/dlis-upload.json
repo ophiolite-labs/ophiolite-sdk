@@ -1,0 +1,41 @@
+{
+  "schema": "ophiolite.connector-capability/1",
+  "id": "dlis-upload",
+  "display_name": "DLIS file upload",
+  "kind": "source",
+  "summary": "Upload a DLIS well log file in a deployment that installs the DLIS reader; one frame lands as a well log and the exact file is retained.",
+  "host": {
+    "name": "Web browser",
+    "versions": [],
+    "os": [
+      "browser"
+    ]
+  },
+  "routes": [
+    {
+      "profile": "dlis/1",
+      "data": "Well log curves of one DLIS frame",
+      "direction": "read",
+      "exact_old_revisions": "retained",
+      "change_detection": "none",
+      "losses": [
+        "DLIS records beyond the frame's index and scalar channels are kept only in the exact original",
+        "Channels of several values per sample are listed as not read"
+      ],
+      "unsupported": [
+        "DLIS in the published image (the reader is installed by the deployment)",
+        "representation codes other than integer and IEEE float",
+        "indexes other than depth and time",
+        "automatic re-upload"
+      ],
+      "qualification": {
+        "status": "unverified",
+        "platforms": [],
+        "date": null,
+        "evidence": null
+      }
+    }
+  ],
+  "redistribution": "Read by the optional ophiolite-connectors extra dlis (dlisio 1.0.5, LGPL-3.0), installed by the deployment into its own environment and never shipped in the published image.",
+  "example": "ophiolite read-data --asset <id> --revision <rev> --output folder"
+}

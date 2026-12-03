@@ -104,17 +104,22 @@ def test_changed_slices_are_refused(mutation):
     with pytest.raises(VerificationFailed): _core.slice_result(v, encode(bad), v.descriptor.asset_id, v.descriptor.revision, 'inline', 12)
 
 
-def mock(v, slice_bytes, calls):
+def mock(v, slice_bytes, calls, original=None):
+    """ORIGINAL (E211 s3): the answer to the original's route, bytes or a status; None leaves it unserved (404)."""
     descriptor = v._wire_descriptor; base = '/api/v1/projects/%s/scientific-assets/%s/revisions/%s' % (descriptor['project_id'], descriptor['asset_id'], descriptor['revision'])
     def handler(request):
         calls.append(request.url.path)
         if request.url.path == base: return httpx.Response(200, json=descriptor)
+        if request.url.path == base + '/representations/artifact' and original is not None:
+            return httpx.Response(original, json={'error': {'code': 'forbidden'}}) if isinstance(original, int) else httpx.Response(200, content=original)
         if request.url.path == base + '/representations/data': return httpx.Response(200, content=v._wire_data_bytes)
         if request.url.path.startswith(base + '/slices/'):
             axis, label = request.url.path.rsplit('/', 2)[1:]; return httpx.Response(200, content=slice_bytes(axis, int(label)))
         if request.url.path == base + '/provenance':  # E122 s5b: a current gateway, this version stored before records began
             return httpx.Response(200, json={'schema': 'ophiolite.source-provenance/1', 'asset_id': descriptor['asset_id'], 'revision': descriptor['revision'],
                                              'record': None, 'observation': None, 'words': 'Where this came from was not recorded.', 'gone': None})
+        if request.url.path == '/api/v1/projects/%s/scientific-assets' % descriptor['project_id']:  # h-f3-sample-names: the export's names, none listed
+            return httpx.Response(200, json={'items': [], 'next_cursor': None})
         return httpx.Response(404, json={'error': {'code': 'unavailable'}})
     return httpx.MockTransport(handler), base
 
@@ -128,7 +133,6 @@ def test_client_reads_slices_without_downloading_the_volume(tmp_path):
         assert s.values == [[amplitude(i, 102, k) for k in range(4)] for i in INLINES]
         assert base + '/representations/artifact' not in calls and calls[-1] == base + '/slices/crossline/102'
         with pytest.raises(Refused): client.read_slice(v.descriptor.asset_id, v.descriptor.revision, 'depth', 1)
-        with pytest.raises(Refused, match='chosen slices'): client.export([(v.descriptor.asset_id, v.descriptor.revision, None)], tmp_path / 'volume')
         opened = client.export_slices(v.descriptor.asset_id, v.descriptor.revision, [('inline', 10), ('sample', 3)], tmp_path / 'slices')
     assert opened.manifest['bundle_version'] == '2.3.0' and not (tmp_path / 'volume').exists()
     asset = opened.assets[0]
@@ -136,6 +140,84 @@ def test_client_reads_slices_without_downloading_the_volume(tmp_path):
     assert asset.slices[1].values == [[amplitude(i, x, 3) for x in CROSSLINES] for i in INLINES]
     assert asset.entry['original'] == {'sha256': v.descriptor.revision, 'bytes': next(r for r in v._wire_descriptor['representations'] if r['kind'] != 'normalized')['bytes'], 'included': False}
     assert not any(p.name.startswith('original') for p in (opened.path / 'assets/0').iterdir())
+
+
+# --- E211 s3 C2: a bounded volume travels whole in bundle 2.21 -------------------------------------------------------
+
+ORIGINAL_BYTES = 5136  # the fixture's seismic.original, as its descriptor states it (literal, so a bound cannot drag it along)
+VOLUME_CONTEXT = {'z_domain': 'time', 'crs': 'EPSG:23031', 'datum': 'unknown'}
+
+
+def export_volume(tmp_path, original, name='volume'):
+    """Client.export of the fixture volume against a server answering its original with ORIGINAL; the calls made."""
+    v = volume(); calls = []
+    transport, base = mock(v, lambda axis, label: encode(served(v, axis, label)), calls, original)
+    with httpx.Client(transport=transport) as http:
+        client = Client('http://localhost', v.descriptor.project_id, http=http)
+        try: return client.export([(v.descriptor.asset_id, v.descriptor.revision, None)], tmp_path / name, entities=False), calls, base
+        except Exception as error: error.calls, error.base = calls, base; raise
+
+
+def test_client_exports_a_volume_with_its_original(tmp_path):
+    original = FIX.joinpath('seismic.original').read_bytes()
+    opened, calls, base = export_volume(tmp_path, original)
+    assert opened.manifest['bundle_version'] == '2.21.0' and calls.count(base + '/representations/artifact') == 1
+    asset = opened.assets[0]
+    assert asset.type == 'seismic-volume' and asset.original == original and len(original) == ORIGINAL_BYTES
+    assert [f['path'] for f in asset.entry['files'] if f['role'] == 'original'] == ['assets/0/original.sgy']
+    assert {k: asset.data.context[k] for k in VOLUME_CONTEXT} == VOLUME_CONTEXT
+    plan = bundle.import_plan(opened, {})
+    assert [(s['state'], s['profile'], s['declared']) for s in plan] == [('ready', 'segy/1', {'z_domain': 'time', 'crs': 'EPSG:23031'})]
+
+
+def test_a_volume_exactly_at_the_file_bound_is_exported(tmp_path, monkeypatch):
+    monkeypatch.setattr(bundle, 'MAX_FILE_BYTES', ORIGINAL_BYTES)
+    opened, calls, base = export_volume(tmp_path, FIX.joinpath('seismic.original').read_bytes())
+    assert opened.assets[0].entry['files'][0]['bytes'] == ORIGINAL_BYTES
+
+
+@pytest.mark.parametrize('bound', ['file', 'total'])
+def test_a_volume_one_byte_over_a_bound_is_refused_before_any_download(tmp_path, monkeypatch, bound):
+    monkeypatch.setattr(bundle, 'MAX_FILE_BYTES' if bound == 'file' else 'MAX_TOTAL_BYTES', ORIGINAL_BYTES - 1)
+    with pytest.raises(Refused) as refused: export_volume(tmp_path, FIX.joinpath('seismic.original').read_bytes())
+    expected = ('This seismic volume is larger than a bundle file may be (5135 bytes); nothing was downloaded. '
+                'Choose slices (export_slices) or a smaller window of the volume.') if bound == 'file' else 'The selection exceeds the supported bundle size.'
+    assert str(refused.value) == expected
+    assert refused.value.base + '/representations/artifact' not in refused.value.calls and not (tmp_path / 'volume').exists()
+
+
+@pytest.mark.parametrize('answer', ['longer', 'digest', 'withdrawn'])
+def test_a_wrong_or_withdrawn_original_leaves_no_bundle(tmp_path, answer):
+    original = FIX.joinpath('seismic.original').read_bytes()
+    served_bytes = {'longer': original + b'\0', 'digest': original[:-1] + bytes([original[-1] ^ 1]), 'withdrawn': 403}[answer]
+    from ophiolite.errors import CapacityExceeded, PermissionRefused
+    with pytest.raises((CapacityExceeded, VerificationFailed, PermissionRefused)) as failed: export_volume(tmp_path, served_bytes)
+    assert type(failed.value) is {'longer': CapacityExceeded, 'digest': VerificationFailed, 'withdrawn': PermissionRefused}[answer]
+    if answer == 'digest': assert 'checksum' in str(failed.value)
+    assert not (tmp_path / 'volume').exists() and not list(tmp_path.iterdir())
+
+
+def test_a_volume_read_without_its_original_is_refused_by_the_writer(tmp_path):
+    v = volume(); destination = tmp_path / 'absent' / 'bundle'
+    with pytest.raises(Refused) as refused: bundle.write_bundle(destination, [({'asset_id': v.descriptor.asset_id, 'revision': v.descriptor.revision}, v)])
+    assert str(refused.value) == bundle.VOLUME_WITHOUT_ORIGINAL and not destination.parent.exists()
+
+
+def test_a_volume_in_a_bundle_naming_2_20_is_refused(tmp_path):  # R2-9
+    opened, _, _ = export_volume(tmp_path, FIX.joinpath('seismic.original').read_bytes())
+    manifest = json.loads((opened.path / 'manifest.json').read_text()); manifest['bundle_version'] = '2.20.0'
+    (opened.path / 'manifest.json').write_text(json.dumps(manifest))
+    with pytest.raises(VerificationFailed) as refused: bundle.open_bundle(opened.path)
+    assert str(refused.value) == 'A seismic volume or a well path needs bundle version 2.21 or later.'
+
+
+def test_a_reader_before_2_21_finds_the_volume_an_unknown_type(tmp_path):  # R2-10: a volume-only bundle
+    opened, _, _ = export_volume(tmp_path, FIX.joinpath('seismic.original').read_bytes())
+    spec = importlib.util.spec_from_file_location('ophiolite._frozen_bundle_volume_211', Path(__file__).parent / 'frozen' / 'bundle_2_11.py')
+    old = importlib.util.module_from_spec(spec); spec.loader.exec_module(old)
+    assert [a['type'] for a in opened.manifest['assets']] == ['seismic-volume']
+    with pytest.raises(VerificationFailed) as refused: old.open_bundle(opened.path)
+    assert str(refused.value) == 'An asset has an unknown type.'
 
 
 def test_a_server_slice_that_disagrees_is_refused():

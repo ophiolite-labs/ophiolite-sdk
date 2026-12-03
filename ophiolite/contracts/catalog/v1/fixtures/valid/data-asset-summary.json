@@ -1,0 +1,14 @@
+{
+  "project": "p-west",
+  "as_of": "2026-11-27T12:00:00Z",
+  "profiles": [
+    {"profile": "esri-ascii-grid/1", "items": 1, "updated_by": "ben", "updated_at": "2026-11-25T16:12:00Z"},
+    {"profile": "las2/1", "items": 2, "updated_by": "ana", "updated_at": "2026-11-22T09:31:00Z"},
+    {"profile": "well-tops-csv/1", "items": 1, "updated_by": "ana", "updated_at": "2026-11-19T14:05:00Z"},
+    {"profile": "table-csv/1", "items": 1, "updated_by": "ana", "updated_at": "2026-11-18T08:00:00Z"},
+    {"profile": "curve", "items": 1, "updated_by": null, "updated_at": null}
+  ],
+  "wells": 2,
+  "wellbores": 3,
+  "display": {"member_names": {"ana": "Ana", "ben": "Ben"}}
+}

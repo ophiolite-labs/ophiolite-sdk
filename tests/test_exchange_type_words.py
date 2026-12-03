@@ -19,7 +19,8 @@ def test_every_source_profile_has_exactly_one_word_or_none_by_name():
     placed = [p for profiles in exchange.TYPE_WORDS.values() for p in profiles]
     assert sorted(p for p in set(placed) if placed.count(p) > 1) == []
     assert sorted(sources() - set(placed) - set(exchange.NO_WORD)) == []
-    assert exchange.NO_WORD == ('native-external/1',)
+    assert exchange.NO_WORD == ('native-external/1', 'assumed-paths/1')
+    assert exchange.type_word('assumed-paths/1') is None  # E220 s6: no type word lists or sends an assumed path
 
 
 def test_no_profile_is_both_worded_and_unworded_and_every_listed_profile_is_registered():

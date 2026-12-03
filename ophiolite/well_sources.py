@@ -47,6 +47,7 @@ class KeptCopies:
 
     def __init__(self, client):
         self.client, self.listed, self.tables = client, None, {}
+        self.credited = {}  # E212 s1b: (asset, revision) -> the download's `public_sources` entry for that copy, when served
 
     def captures(self):
         if self.listed is None:
@@ -90,6 +91,12 @@ class KeptCopies:
                 listed = json.loads(bundle.read('manifest.json'))['assets'][ordinal] if with_row else None
         except (binascii.Error, ValueError, KeyError, IndexError, TypeError, zipfile.BadZipFile): raise _mismatch('The kept copy could not be decoded.') from None
         if hashlib.sha256(payload).hexdigest() != revision: raise _mismatch('The kept copy does not match the revision its wells name.')
+        # E212 s1b (Design 6): the public datasets this exact kept revision records, one entry per manifest asset; a
+        # gateway that serves none (an older one, or nothing recorded) credits nothing
+        served = answer.get('public_sources')
+        entry = served[ordinal] if isinstance(served, list) and ordinal < len(served) else None
+        if isinstance(entry, dict): self.credited[(asset_id, revision)] = entry
+        else: self.credited.pop((asset_id, revision), None)
         return payload, listed
 
 

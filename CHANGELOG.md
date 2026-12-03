@@ -5,6 +5,12 @@
 Supported 0.x client over preview contracts, published on PyPI as `ophiolite` since 29 October 2026 and numbered by
 release date (ADR 0015). No stable 1.0 or production-support promise is claimed.
 
+- The data assets you may read (E221 s0): `ophiolite data catalog recent` lists them newest change first, with who
+  changed each and when, and `ophiolite data catalog summary` counts them by profile with the wells and wellbores you
+  may read; `--json` prints the served `ophiolite.data-assets/1` document (the page or the summary).
+  `Client.data_assets()` reads every page whole, `data_asset_pages()` yields each validated page and
+  `data_asset_summary()` returns the summary; `AsyncClient` awaits all three.
+
 - The client explains itself to an editor and a type checker (E217 s0). The public methods of `Client`, `CurveSet` and
   `AsyncClient` state what they return, and the package's type information (`py.typed`) is checked against the
   installed wheel with `mypy --strict`. Each public method has a docstring that opens with one sentence; the methods

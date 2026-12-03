@@ -7,7 +7,19 @@ from importlib.resources import files
 from ..errors import VerificationFailed, Incompatible
 
 REFERENCE = ('authority','key','revision','profile')
-INTERPRETATION = ('reader','parsing_policy','mapping','lasio_version','null_policy')
+# E225 s0: a DLIS reader's identity also names its library version, frame and logical file; absent (None) for LAS
+INTERPRETATION = ('reader','parsing_policy','mapping','lasio_version','null_policy','dlisio_version','frame','logical_file')
+DLIS_READER = 'asset_connectors.dlis_reader/1'  # E225 s0 (C2): `DlisInterpretation.reader`
+
+
+def dlis(value):
+    """E225 s0: the curve context of a DLIS frame's channel states its index kind and has no missing-value marker."""
+    return 'index_kind' in value and 'missing_value_marker' not in value
+
+
+def axis_kind(scientific):
+    """E225 s0 (curve-context 1.3.0): what a curve's axis measures; an absent index kind is a depth (every record before)."""
+    return scientific.get('index_kind') or 'depth'
 
 
 def require(condition, message):
@@ -38,10 +50,23 @@ def marker(context):
     return result
 
 
+def paired(value):
+    """E225 s0 (C2 `dlis_paired`): a DLIS context comes with the DLIS reader's identity, and nothing else does."""
+    require(dlis(value['context']) == (value['interpretation'].get('reader') == DLIS_READER), 'A DLIS curve, and only it, has the DLIS reader and context')
+
+
+def marks(context):
+    """E225 s0 (C2 `context_marks`): what a curve context adds to its facts, a DLIS frame's index kind, else the LAS marker."""
+    return {'index_kind': context['index_kind']} if dlis(context) else {'missing_value_marker': context['missing_value_marker']}
+
+
 def curve(value):
-    reference(value['source']); sentinel = marker(value['context'])
+    reference(value['source'])
     require(len(value['axis']) == len(value['values']), 'Axis and sample lengths differ')
     require(value['curve'] != value['context']['depth_index'], 'Value curve must differ from depth index')
+    paired(value)
+    if dlis(value['context']): return  # E225 s0: a DLIS frame has no marker; a missing sample is null
+    sentinel = marker(value['context'])
     require(sentinel not in value['axis'], 'Depth axis cannot contain the LAS missing marker')
     require(sentinel not in value['values'], 'Missing samples must be null, not the LAS marker')
 
@@ -55,11 +80,13 @@ def facts(value):
                 unit_status='declared' if value['unit'].strip() else 'unknown',
                 axis_unit=context['depth_unit'], axis_unit_status='declared' if context['depth_unit'].strip() else 'unknown',
                 depth_reference=context['depth_reference'], sample_count=len(axis), missing_count=values.count(None),
-                missing_value_marker=context['missing_value_marker'], axis_order=order, axis_duplicates=len(set(axis))!=len(axis))
+                **marks(context), axis_order=order, axis_duplicates=len(set(axis))!=len(axis))
 
 
 def context(value):
-    marker(value)
+    # E225 s0 (curve-context 1.3.0): a LAS marker or a DLIS index kind, exactly one of the two
+    require((value.get('missing_value_marker') is None) != (value.get('index_kind') is None), 'A curve states a missing-value marker or an index kind, exactly one of the two')
+    if value.get('index_kind') is None: marker(value)
     for label in ('unit','axis_unit'):
         require(value[label+'_status'] == ('declared' if value[label].strip() else 'unknown'), 'Empty units are unknown')
     require(value['missing_count'] <= value['sample_count'], 'Missing count exceeds sample count')
@@ -144,7 +171,8 @@ def asset(value):
                    'wavelet': 'wavelet/1', 'model-section': 'model-section/1', 'seismic-section': 'seismic-section/1',
                    'well-location': 'well-location/1', 'time-depth': 'time-depth/1', 'feature-set': 'feature-set/1',
                    'well-path': 'well-path/1', 'well-set': 'well-set/1',
-                   'well-residual': 'well-residual/1', 'seismic-line': 'seismic-line/1'}  # E53; E74b: a position file or a corrected position; E56; E125 s3a; E119a; E119b; E137 s1
+                   'well-residual': 'well-residual/1', 'seismic-line': 'seismic-line/1',
+                   'assumed-paths': 'assumed-paths/1'}  # E53; E74b: a position file or a corrected position; E56; E125 s3a; E119a; E119b; E137 s1; E220 s6 (asset 1.41.0)
         if not native and not published:  # E140 s0, E175 s0: the mapping is the one the normalized profile declares (checked below, as the gateway)
             require(value['interpretation'].get('mapping') == mapping.get(value['scientific']['type']), 'Scientific context and interpretation disagree')
     else:
@@ -174,6 +202,7 @@ def asset(value):
     require(raw['profile']==value['profile'] and normalized['profile'] in profile.get('normalized_profiles',[profile['normalized_profile']]), 'Representation profiles must be the asset profile and its normalized profile')
     if 'curve' in value['scientific']:  # E100b: a curve is stored as columns exactly when it is read in windows (as the gateway)
         require((normalized['profile']=='ophiolite.curve-columns/1')==(value['scientific'].get('read')=='windows'), 'A curve is stored as columns exactly when it is read in windows')
+        require((value['scientific'].get('index_kind') is not None)==(value['interpretation'].get('reader')==DLIS_READER), 'A curve read from a DLIS frame, and only it, states an index kind')  # E225 s0 (C2)
     declared=profile['connector']['mapping_version'] if recipe else ((profiles.get(normalized['profile']) or {}).get('interpretation') or {}).get('mapping')  # E123 s1c: of the stored form
     require(value['interpretation'].get('mapping')==declared, 'Interpretation is not the one this profile declares')
     if recipe or packaged: package(value, raw)

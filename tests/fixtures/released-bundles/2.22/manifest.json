@@ -1,0 +1,68 @@
+{
+  "schema": "ophiolite.portable-bundle/2",
+  "bundle_version": "2.22.0",
+  "created_at": "2026-12-01T02:05:38+00:00",
+  "exporter": {
+    "name": "ophiolite-sdk",
+    "version": "2026.11.33"
+  },
+  "scope": "selection",
+  "selection": [
+    {
+      "asset_id": "dlis-log",
+      "revision": "78e8c05bf1c0eb1a2cf940463c204067e0fba5af2ed8d8fd8f5db6ccdb50c5ac",
+      "curves": [
+        "B3"
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "asset_id": "dlis-log",
+      "revision": "78e8c05bf1c0eb1a2cf940463c204067e0fba5af2ed8d8fd8f5db6ccdb50c5ac",
+      "origin": "source-reference",
+      "profile": "dlis/1",
+      "name": null,
+      "files": [
+        {
+          "path": "assets/0/original.dlis",
+          "role": "original",
+          "sha256": "78e8c05bf1c0eb1a2cf940463c204067e0fba5af2ed8d8fd8f5db6ccdb50c5ac",
+          "bytes": 9432
+        },
+        {
+          "path": "assets/0/descriptor-B3.json",
+          "role": "descriptor",
+          "sha256": "4c26c944a97e547686ef3e937e964a9443497d6a866bceccb589c80ac16202ad",
+          "bytes": 2538,
+          "curve": "B3"
+        },
+        {
+          "path": "assets/0/curve-B3.json",
+          "role": "normalized",
+          "sha256": "a668cabd3d200f7a22ff4e62abea3fffdc9d1dd9de7018119e4c6a201ae5bd79",
+          "bytes": 2356,
+          "curve": "B3"
+        }
+      ],
+      "history": null,
+      "parents": [],
+      "parent_visibility": "complete",
+      "omissions": [
+        "Synthetic offline fixture, not a server publication"
+      ],
+      "losses": [
+        "DLIS records beyond the frame's index and scalar channels are kept only in the exact original"
+      ],
+      "type": "dlis-well-log"
+    }
+  ],
+  "groups": null,
+  "recommendations": null,
+  "limits": {
+    "max_assets": 128,
+    "max_file_bytes": 33554432,
+    "max_total_bytes": 536870912
+  },
+  "notice": "Checksums show the integrity of this copy, not authorship or scientific correctness. Exported copies cannot be recalled; holding one grants no new upstream, sharing or AI-training rights."
+}
